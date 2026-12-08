@@ -1,6 +1,6 @@
-// WABOT V3.3.0 — Otimização de desempenho e filas.
+// WABOT V3.4.5 — Expansão urbana e peixes secretos de Natal.
 (async () => {
-    console.log('[WABOT 3.2.5] Arquivo index.js carregado. Preparando dependências...');
+    console.log('[WABOT 3.4.4] Arquivo index.js carregado. Preparando dependências...');
 
 // WABOT V3.1.0 — mercado, guildas, chefes, PvP e missões
 
@@ -12,7 +12,8 @@ const {
     DisconnectReason,
     useMultiFileAuthState,
     getAggregateVotesInPollMessage,
-    downloadMediaMessage
+    downloadMediaMessage,
+    fetchLatestWaWebVersion
 } = __baileys;
 
 const __qrcode = await import('qrcode-terminal');
@@ -30,7 +31,7 @@ const path = (await import('node:path')).default;
 const DIRETORIO = path.dirname(process.argv[1] || '.');
 
 const PREFIXO = '!';
-const VERSAO = '3.3.0';
+const VERSAO = '3.4.5';
 
 const SESSAO = path.join(DIRETORIO, 'sessao');
 
@@ -42,6 +43,7 @@ const ARQUIVO_ENTREVISTAS = path.join(DIRETORIO, 'entrevistas.json');
 const ARQUIVO_WACOINS = path.join(DIRETORIO, 'wacoins.json');
 const ARQUIVO_RPG = path.join(DIRETORIO, 'dados-rpg.json');
 const ARQUIVO_SISTEMAS = path.join(DIRETORIO, 'dados-sistemas-v310.json');
+const ARQUIVO_ALBUM = path.join(DIRETORIO, 'dados-figurinhas.json');
 
 const IMAGEM_HELP = path.join(DIRETORIO, 'midia', 'help.png');
 const IMAGEM_RANKING = path.join(DIRETORIO, 'midia', 'ranking.png');
@@ -52,7 +54,7 @@ const PASTA_GIFS = path.join(DIRETORIO, 'midia', 'Gifs');
 
 // Adicione seus números autorizados com DDI + DDD, somente dígitos.
 // Exemplo fictício: '5511999999999'
-const NUMEROS_ADM = ['5511999999999'];
+const NUMEROS_ADM = ['554299070540'];
 const FOTOS_RECENTES = new Map();
 const LIMITE_FOTO_STICKER = 8 * 1024 * 1024;
 let botAtivo = true;
@@ -93,6 +95,7 @@ let dadosPesca = {};
 let historicoEntrevistas = {};
 let carteirasWACoins = {};
 let dadosRPG = {};
+let dadosAlbum = {};
 let sistemasV310 = { mercado: [], guildas: {}, membrosGuilda: {}, tripulacoes: {}, membrosTripulacao: {}, chefes: {}, desafiosPVP: {}, recompensasDiarias: {} };
 let manutencaoAtiva = false;
 let timerResetAgendado = null;
@@ -229,7 +232,7 @@ async function gerarImagemPresenteNatal(nome, recompensa, extra) {
 // INTERPRETADOR FLEXÍVEL DE COMANDOS — V3.2.1
 // ==================================================
 
-const COMANDOS_RECONHECIDOS = new Set(['!temporadapesca', '!tripulacao', '!8ball', '!aceitarvelha', '!anagrama', '!aprovar', '!banco', '!bio', '!cancelarentrevista', '!cancelarloja', '!cargo', '!chefe', '!chefemundial', '!chutarpalavra', '!comandos', '!comprarperfil', '!comprarpesca', '!conquistas', '!dado', '!depositar', '!desanagrama', '!desistirvelha', '!diario', '!divulgar', '!doar', '!duelo', '!eleicao', '!erros', '!codigos', '!codigo', '!buscarcodigo', '!entrevista', '!entrevistas', '!equiparperfil', '!escolher', '!evento', '!eventopesca', '!eventotempo', '!figurinha', '!forca', '!forjar', '!masmorra', '!frase', '!grupo', '!guilda', '!guildas', '!help', '!helprpg', '!id', '!info', '!inventarioperfil', '!jogarvelha', '!letra', '!limpar', '!limparmax', '!lojaperfil', '!lojapesca', '!mar', '!mares', '!mercado', '!missao', '!missoes', '!moeda', '!par', '!partido', '!peixes', '!presente', '!perfil', '!pescar', '!ping', '!poker', '!poderpolitico', '!politica', '!proposta', '!pvp', '!quiz', '!quizhard', '!quizparar', '!rankingpesca', '!rankingquiz', '!reagir', '!recompensadiaria', '!recusarvelha', '!renascerpesca', '!renascimento', '!reprovar', '!resetagendar', '!resgatar', '!resposta', '!resultado', '!rodadasorte', '!roleta', '!rpg', '!saldo', '!sequencia', '!ship', '!sobre', '!sorte', '!sorteio', '!statusperfil', '!tempoevento', '!tirarreacao', '!upd', '!uptime', '!velha', '!venderpeixes', '!video', '!votar', '!wacoins']);
+const COMANDOS_RECONHECIDOS = new Set(['!temporadapesca', '!tripulacao', '!8ball', '!aceitarvelha', '!anagrama', '!aprovar', '!banco', '!bio', '!cancelarentrevista', '!cancelarloja', '!cargo', '!chefe', '!chefemundial', '!chutarpalavra', '!comandos', '!comprarperfil', '!comprarpesca', '!conquistas', '!dado', '!depositar', '!desanagrama', '!desistirvelha', '!diario', '!divulgar', '!doar', '!duelo', '!eleicao', '!erros', '!codigos', '!codigo', '!buscarcodigo', '!entrevista', '!entrevistas', '!equiparperfil', '!escolher', '!evento', '!eventopesca', '!eventotempo', '!figurinha', '!figurinhas', '!forca', '!forjar', '!masmorra', '!frase', '!grupo', '!guilda', '!guildas', '!help', '!helprpg', '!id', '!info', '!inventarioperfil', '!jogarvelha', '!letra', '!limpar', '!limparmax', '!lojaperfil', '!lojapesca', '!mar', '!mares', '!mercado', '!missao', '!missoes', '!moeda', '!par', '!partido', '!peixes', '!indicepeixes', '!presente', '!perfil', '!pescar', '!ping', '!poker', '!poderpolitico', '!politica', '!proposta', '!pvp', '!quiz', '!quizhard', '!quizparar', '!rankingpesca', '!rankingquiz', '!reagir', '!recompensadiaria', '!recusarvelha', '!renascerpesca', '!renascimento', '!reprovar', '!resetagendar', '!resgatar', '!resposta', '!resultado', '!rodadasorte', '!roleta', '!rpg', '!saldo', '!sequencia', '!ship', '!sobre', '!sorte', '!sorteio', '!statusperfil', '!tempoevento', '!tirarreacao', '!upd', '!uptime', '!velha', '!venderpeixes', '!video', '!votar', '!wacoins']);
 
 function mensagemTemPrefixo(texto) {
     return /^!\s*\S/.test(String(texto ?? '').trimStart());
@@ -403,7 +406,7 @@ async function migrarEconomiaParaWACoins() {
 }
 
 async function carregarDados() {
-    const [pontos, mensagens, personalizacao, pesca, entrevistas, carteiras, rpg, sistemas] = await Promise.all([
+    const [pontos, mensagens, personalizacao, pesca, entrevistas, carteiras, rpg, sistemas, album] = await Promise.all([
         lerJSON(ARQUIVO_PONTOS),
         lerJSON(ARQUIVO_MENSAGENS),
         lerJSON(ARQUIVO_PERSONALIZACAO),
@@ -411,7 +414,8 @@ async function carregarDados() {
         lerJSON(ARQUIVO_ENTREVISTAS),
         lerJSON(ARQUIVO_WACOINS),
         lerJSON(ARQUIVO_RPG),
-        lerJSON(ARQUIVO_SISTEMAS, { mercado: [], guildas: {}, membrosGuilda: {}, chefes: {}, desafiosPVP: {}, recompensasDiarias: {} })
+        lerJSON(ARQUIVO_SISTEMAS, { mercado: [], guildas: {}, membrosGuilda: {}, chefes: {}, desafiosPVP: {}, recompensasDiarias: {} }),
+        lerJSON(ARQUIVO_ALBUM)
     ]);
 
     Object.assign(pontuacaoQuiz, pontos && typeof pontos === 'object' ? pontos : {});
@@ -436,6 +440,7 @@ async function carregarDados() {
     historicoEntrevistas = entrevistas && typeof entrevistas === 'object' ? entrevistas : {};
     carteirasWACoins = carteiras && typeof carteiras === 'object' ? carteiras : {};
     dadosRPG = rpg && typeof rpg === 'object' ? rpg : {};
+    dadosAlbum = album && typeof album === 'object' ? album : {};
     sistemasV310 = sistemas && typeof sistemas === 'object' ? sistemas : { mercado: [], guildas: {}, membrosGuilda: {}, chefes: {}, desafiosPVP: {}, recompensasDiarias: {} };
     sistemasV310.mercado ||= []; sistemasV310.guildas ||= {}; sistemasV310.membrosGuilda ||= {}; sistemasV310.tripulacoes ||= {}; sistemasV310.membrosTripulacao ||= {}; sistemasV310.chefes ||= {}; sistemasV310.desafiosPVP ||= {}; sistemasV310.recompensasDiarias ||= {}; sistemasV310.resetAgendado ||= {}; sistemasV310.resetHistorico ||= []; sistemasV310.politica ||= { grupos: {} }; sistemasV310.politica.grupos ||= {};
     sistemasV310.tripulacoes ||= {}; sistemasV310.membrosTripulacao ||= {};
@@ -1476,6 +1481,76 @@ function obterTempoRestantePesca(id, jogador) {
     return Math.max(0, restante);
 }
 
+// ==================================================
+// ÁLBUM DE FIGURINHAS — coleção estilo Copa
+// ==================================================
+const CATALOGO_FIGURINHAS = [
+    ['F01','Nico, o Pescador','🐟','Comum','Marés'],['F02','Carpa Dourada','🐠','Comum','Marés'],['F03','Tartaruga Antiga','🐢','Comum','Marés'],['F04','Polvo Guardião','🐙','Raro','Marés'],
+    ['F05','Tubarão-Coroa','🦈','Épico','Marés'],['F06','Leviatã Azul','🐉','Lendário','Marés'],['F07','Imperador Abissal','🌊','Divino','Marés'],['F08','Sereia das Estrelas','🧜','Épico','Marés'],
+    ['F09','Slime Verde','🟢','Comum','Aventura'],['F10','Lobo Cinzento','🐺','Comum','Aventura'],['F11','Golem de Pedra','🗿','Raro','Aventura'],['F12','Hidra de Três Ecos','🐲','Épico','Aventura'],
+    ['F13','Cavaleiro Esquecido','⚔️','Raro','Aventura'],['F14','Arcanjo Corrompido','👼','Lendário','Aventura'],['F15','Devorador de Mundos','🌌','Divino','Aventura'],['F16','Mago Astral','🧙','Épico','Aventura'],
+    ['F17','Espada Rúnica','🗡️','Raro','Relíquias'],['F18','Escudo de Cristal','🛡️','Raro','Relíquias'],['F19','Núcleo Abissal','💠','Épico','Relíquias'],['F20','Coroa do Crepúsculo','👑','Lendário','Relíquias'],
+    ['F21','Fênix Celestial','🔥','Lendário','Lendas'],['F22','Dragão Primordial','🐉','Lendário','Lendas'],['F23','Guardião do Tempo','⏳','Divino','Lendas'],['F24','WABOT Cósmico','🤖','Divino','Lendas']
+].map(([id,nome,icone,raridade,serie])=>({id,nome,icone,raridade,serie}));
+const PESO_FIGURINHA = {Comum:58,Raro:25,Épico:11,Lendário:5,Divino:1};
+function obterAlbum(id) {
+    if (!dadosAlbum[id]) dadosAlbum[id] = { cartas:{}, fragmentos:0, pacotesHoje:0, dataPacotes:'', pacotesAbertos:0 };
+    const a=dadosAlbum[id]; a.cartas ||= {}; a.fragmentos=Math.max(0,Number(a.fragmentos)||0); a.pacotesAbertos=Math.max(0,Number(a.pacotesAbertos)||0); return a;
+}
+async function salvarAlbum(){ await salvarJSON(ARQUIVO_ALBUM,dadosAlbum); }
+function sortearFigurinha(){
+    const total=Object.values(PESO_FIGURINHA).reduce((a,b)=>a+b,0); let n=randomInt(1,total+1);
+    for(const [raridade,peso] of Object.entries(PESO_FIGURINHA)){n-=peso;if(n<=0){const pool=CATALOGO_FIGURINHAS.filter(x=>x.raridade===raridade);return pool[randomInt(0,pool.length)];}}
+    return CATALOGO_FIGURINHAS[0];
+}
+async function gerarImagemFigurinha(carta, quantidade=1){
+    const cores={Comum:'#64748b',Raro:'#1685d4',Épico:'#884bd6',Lendário:'#d69b22',Divino:'#e6e8ff'};
+    const cor=cores[carta.raridade]||'#64748b';
+    const svg=`<svg width="720" height="960" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101b35"/><stop offset="1" stop-color="#263b62"/></linearGradient><linearGradient id="shine"><stop stop-color="${cor}"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><rect width="720" height="960" rx="42" fill="#080f20"/><rect x="20" y="20" width="680" height="920" rx="34" fill="url(#bg)" stroke="${cor}" stroke-width="12"/><rect x="54" y="54" width="612" height="90" rx="20" fill="${cor}"/><text x="360" y="112" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="38" font-weight="bold" fill="#101827">WABOT • ${carta.id}</text><circle cx="360" cy="430" r="220" fill="#ffffff" opacity=".07" stroke="${cor}" stroke-width="8"/><text x="360" y="520" text-anchor="middle" font-size="250">${carta.icone}</text><text x="360" y="740" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="42" font-weight="bold" fill="#ffffff">${svgTexto(carta.nome)}</text><rect x="150" y="785" width="420" height="76" rx="28" fill="${cor}"/><text x="360" y="836" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="34" font-weight="bold" fill="#101827">${svgTexto(carta.raridade.toUpperCase())}</text><text x="360" y="900" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#cbd5e1">SÉRIE ${svgTexto(carta.serie.toUpperCase())} • ${quantidade}x</text></svg>`;
+    return sharp(Buffer.from(svg)).png().toBuffer();
+}
+async function gerarImagemAlbum(id,nome){
+    const a=obterAlbum(id), obtidas=Object.values(a.cartas).reduce((s,n)=>s+Number(n||0),0), unicas=CATALOGO_FIGURINHAS.filter(c=>a.cartas[c.id]).length;
+    const cards=CATALOGO_FIGURINHAS.map((c,i)=>{const x=38+(i%4)*176,y=190+Math.floor(i/4)*235,tem=Number(a.cartas[c.id]||0)>0;const cor=tem?({Comum:'#64748b',Raro:'#1685d4',Épico:'#884bd6',Lendário:'#d69b22',Divino:'#e6e8ff'}[c.raridade]):'#334155';return `<rect x="${x}" y="${y}" width="154" height="205" rx="18" fill="#111d34" stroke="${cor}" stroke-width="5"/><text x="${x+77}" y="${y+36}" text-anchor="middle" font-size="19" fill="#cbd5e1">${c.id}</text><text x="${x+77}" y="${y+112}" text-anchor="middle" font-size="62">${tem?c.icone:'❔'}</text><text x="${x+77}" y="${y+155}" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#fff">${tem?svgTexto(c.nome.slice(0,18)):'Não descoberta'}</text><text x="${x+77}" y="${y+183}" text-anchor="middle" font-family="DejaVu Sans" font-size="13" fill="${cor}">${tem?`${a.cartas[c.id]}x • ${c.raridade}`:'???'}</text>`;}).join('');
+    const svg=`<svg width="760" height="1650" xmlns="http://www.w3.org/2000/svg"><rect width="760" height="1650" rx="30" fill="#0b1224"/><text x="380" y="70" text-anchor="middle" font-family="DejaVu Sans" font-size="38" font-weight="bold" fill="#fff">ÁLBUM WABOT</text><text x="380" y="115" text-anchor="middle" font-family="DejaVu Sans" font-size="22" fill="#b8c8e8">${svgTexto(nome)} • COLEÇÃO 2026</text><rect x="40" y="140" width="680" height="12" rx="6" fill="#263b62"/><rect x="40" y="140" width="${680*unicas/CATALOGO_FIGURINHAS.length}" height="12" rx="6" fill="#e0b84f"/><text x="380" y="180" text-anchor="middle" font-family="DejaVu Sans" font-size="20" fill="#e2e8f0">${unicas}/${CATALOGO_FIGURINHAS.length} únicas • ${obtidas} figurinhas • ${a.fragmentos} fragmentos</text>${cards}</svg>`;
+    return sharp(Buffer.from(svg)).png().toBuffer();
+}
+async function processarAlbum(sock,jid,id,nome,args){
+    const acao=normalizar(args[0]||'album'), a=obterAlbum(id);
+    const hoje=new Date().toISOString().slice(0,10); if(a.dataPacotes!==hoje){a.dataPacotes=hoje;a.pacotesHoje=0;}
+    if(['album','colecao','coleção',''].includes(acao)){const img=await gerarImagemAlbum(id,nome);await enviar(sock,jid,{image:img,caption:`🏆 *ÁLBUM WABOT — ${nome}*\n${CATALOGO_FIGURINHAS.filter(c=>a.cartas[c.id]).length}/${CATALOGO_FIGURINHAS.length} figurinhas únicas\n${a.fragmentos} fragmentos disponíveis\n\n!figurinhas pacote — abrir pacote (1 grátis por dia)\n!figurinhas trocar ID — trocar 5 duplicadas por 1 fragmento\n!figurinhas craft ID — fabricar uma figurinha com 8 fragmentos`});return null;}
+    if(acao==='pacote'||acao==='abrir'){
+        if(a.pacotesHoje>=1)return '📦 Você já resgatou seu pacote diário. Volte amanhã!';
+        a.pacotesHoje++;a.pacotesAbertos++;const tiradas=[];
+        for(let i=0;i<3;i++){const c=sortearFigurinha();const qtd=Number(a.cartas[c.id]||0);a.cartas[c.id]=qtd+1;if(qtd>0)a.fragmentos+=1;tiradas.push({c,qtd:qtd+1,duplicada:qtd>0});}
+        await salvarAlbum();
+        let resposta=`🎴 *PACOTE ABERTO!*\n\n${tiradas.map(({c,qtd,duplicada})=>`${c.icone} *${c.nome}* — ${c.raridade}${duplicada?' (duplicada → +1 fragmento)':''}`).join('\n')}\n\n📚 Fragmentos: ${a.fragmentos}`;
+        const melhor=tiradas.slice().sort((x,y)=>(Object.keys(PESO_FIGURINHA).indexOf(y.c.raridade)-Object.keys(PESO_FIGURINHA).indexOf(x.c.raridade)))[0];
+        if(['Lendário','Divino'].includes(melhor.c.raridade)){const img=await gerarImagemFigurinha(melhor.c,a.cartas[melhor.c.id]);await enviar(sock,jid,{image:img,caption:resposta});return null;}
+        return resposta;
+    }
+    if(acao==='trocar'){
+        const carta=CATALOGO_FIGURINHAS.find(c=>c.id===String(args[1]||'').toUpperCase());if(!carta)return 'Informe um ID válido, por exemplo !figurinhas trocar F01.';
+        if(Number(a.cartas[carta.id]||0)<6)return 'Você precisa ter pelo menos 6 cópias dessa figurinha: 5 duplicadas serão convertidas em 1 fragmento.';
+        a.cartas[carta.id]-=5;a.fragmentos++;await salvarAlbum();return `♻️ 5 duplicadas de ${carta.nome} foram convertidas em 1 fragmento. Total: ${a.fragmentos}.`;
+    }
+    if(acao==='craft'||acao==='fabricar'){
+        const carta=CATALOGO_FIGURINHAS.find(c=>c.id===String(args[1]||'').toUpperCase());if(!carta)return 'Informe um ID válido, por exemplo !figurinhas craft F21.';
+        if(a.fragmentos<8)return `Você precisa de 8 fragmentos. Possui ${a.fragmentos}.`;
+        if(Number(a.cartas[carta.id]||0)>0)return 'Você já possui essa figurinha. Escolha uma que ainda não descobriu.';
+        a.fragmentos-=8;a.cartas[carta.id]=1;await salvarAlbum();const img=await gerarImagemFigurinha(carta,1);await enviar(sock,jid,{image:img,caption:`✨ *FIGURINHA FABRICADA!*\n${carta.icone} ${carta.nome} (${carta.raridade})\nFragmentos restantes: ${a.fragmentos}`});return null;
+    }
+    if(acao==='lista'||acao==='catalogo'||acao==='catálogo')return CATALOGO_FIGURINHAS.map(c=>`${c.id} • ${c.nome} — ${c.raridade} [${a.cartas[c.id]||0}x]`).join('\n');
+    return 'Use !figurinhas | !figurinhas pacote | !figurinhas lista | !figurinhas trocar ID | !figurinhas craft ID.';
+}
+
+async function gerarImagemPeixe(peixe,raridade,peso,mar){
+    const paleta={lendario:['#6b3fa0','#f5d76e'],divina:['#153c70','#f5f0ff']};const [fundo,destaque]=paleta[raridade]||paleta.lendario;
+    const icone=raridade==='divina'?'🐉':'🐟';
+    const svg=`<svg width="900" height="700" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${fundo}"/><stop offset="1" stop-color="#071426"/></linearGradient></defs><rect width="900" height="700" rx="36" fill="url(#g)" stroke="${destaque}" stroke-width="12"/><circle cx="450" cy="300" r="205" fill="#ffffff" opacity=".08" stroke="${destaque}" stroke-width="6"/><text x="450" y="390" text-anchor="middle" font-size="260">${icone}</text><text x="450" y="75" text-anchor="middle" font-family="DejaVu Sans" font-size="42" font-weight="bold" fill="${destaque}">${raridade==='divina'?'CAPTURA DIVINA':'CAPTURA LENDÁRIA'}</text><text x="450" y="570" text-anchor="middle" font-family="DejaVu Sans" font-size="42" font-weight="bold" fill="#fff">${svgTexto(peixe)}</text><text x="450" y="630" text-anchor="middle" font-family="DejaVu Sans" font-size="28" fill="#dbeafe">${svgTexto(mar)} • ${svgTexto(formatarPeso(peso))}</text></svg>`;
+    return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
 async function pescar(sock, jid, id, nome) {
     if (pescariasEmAndamento.has(id)) {
         await texto(sock, jid, '🎣 Você já está pescando. Aguarde o resultado!');
@@ -1533,8 +1608,16 @@ async function pescar(sock, jid, id, nome) {
         const evento = obterEventoPescaAtivo();
         const raridadeBase = sortearRaridadePesca(jogador, evento?.bonusSorte || 0);
         const peixesEvento = evento ? (PEIXES_EVENTO_PESCA[evento.tipo] || PEIXES_EVENTO_PESCA.mare) : [];
-        const capturaEvento = evento && randomInt(1, 101) <= 12;
-        const peixeEvento = capturaEvento ? aleatorio(peixesEvento) : null;
+        // Peixes secretos natalinos: não entram no índice público nem na lista de evento.
+        let peixeSecreto = null;
+        if (evento?.tipo === 'natal') {
+            const sorteSecreta = randomInt(1, 10001);
+            if (sorteSecreta <= 2) peixeSecreto = { nome: 'Papai Noel das Profundezas', raridade: 'divina', valor: 250000, secreto: true };
+            else if (sorteSecreta <= 8) peixeSecreto = { nome: 'Trenó das Marés', raridade: 'lendario', valor: 95000, secreto: true };
+            else if (sorteSecreta <= 25) peixeSecreto = { nome: 'Elfo-Pescador do Polo Norte', raridade: 'epico', valor: 28000, secreto: true };
+        }
+        const capturaEvento = Boolean(peixeSecreto) || (evento && randomInt(1, 101) <= 12);
+        const peixeEvento = peixeSecreto || (capturaEvento ? aleatorio(peixesEvento) : null);
         const raridade = peixeEvento?.raridade || raridadeBase;
         const peixe = peixeEvento || sortearPeixe(raridade, jogador.equipamentos.linha, jogador);
         const marAtual = MARES_PESCA[obterMarPesca(jogador)];
@@ -1553,12 +1636,15 @@ async function pescar(sock, jid, id, nome) {
             valor: moedasGanhas,
             pagoNaCaptura: false,
             exclusivoEvento: Boolean(peixeEvento),
+            secreto: Boolean(peixeEvento?.secreto),
             evento: peixeEvento ? evento.nome : null,
             data: Date.now()
         };
 
         jogador.peixes.push(captura);
         jogador.capturas++;
+        const contratoRPG = dadosRPG[id]?.contrato;
+        if (contratoRPG?.data === new Date().toISOString().slice(0,10) && contratoRPG.tipo === 'pescarias') { contratoRPG.progresso = (contratoRPG.progresso||0)+1; }
         const chaveTripulacao = encontrarChaveUsuario(sistemasV310.membrosTripulacao || {}, id);
         const tripulacao = chaveTripulacao ? sistemasV310.tripulacoes?.[sistemasV310.membrosTripulacao[chaveTripulacao]] : null;
         if (tripulacao) {
@@ -1595,6 +1681,14 @@ async function pescar(sock, jid, id, nome) {
 
         await Promise.all([salvarDadosPesca(), salvarSistemas310()]);
 
+        let figurinhaObtida = null;
+        if (['lendario','divina'].includes(raridade)) {
+            const albumJogador = obterAlbum(id);
+            figurinhaObtida = sortearFigurinha();
+            albumJogador.cartas[figurinhaObtida.id] = (Number(albumJogador.cartas[figurinhaObtida.id]) || 0) + 1;
+            await salvarAlbum();
+        }
+
         const infoRaridade = raridadesPesca[raridade];
 
         let mensagemExtra = '';
@@ -1609,10 +1703,7 @@ async function pescar(sock, jid, id, nome) {
             mensagemExtra = '\n\n✨ *Uma captura rara!*';
         }
 
-        await texto(
-            sock,
-            jid,
-            `🎣 *PESCARIA CONCLUÍDA!*
+        const resumoCaptura = `🎣 *PESCARIA CONCLUÍDA!*
 
 👤 Pescador: ${nome}
 🌊 Mar: ${marAtual.nome}
@@ -1626,8 +1717,13 @@ ${infoRaridade.emoji} Raridade: *${infoRaridade.nome}*
 
 Use *!venderpeixes* para vender todos os peixes disponíveis ou *!venderpeixes ${raridade}* para vender por raridade.
 
-📦 Total de capturas: ${jogador.capturas}${peixeEvento ? `\n🎟️ Peixe exclusivo do evento: ${evento.nome}` : ''}${itemEventoRecebido ? `\n🎁 Item de evento obtido: ${itemEventoRecebido.nome} (+1 sorte permanente)` : ''}${evento ? `\n🍀 Evento ativo: ${evento.nome} (+${evento.bonusSorte} sorte temporária)\n✨ Bônus permanente de sorte: +${Number(jogador.bonusSorteEvento || 0)}/5` : ''}${mensagemExtra}`
-        );
+📦 Total de capturas: ${jogador.capturas}${peixeEvento ? `\n🎟️ Peixe exclusivo do evento: ${evento.nome}` : ''}${peixeSecreto ? `\n🔐 DESCOBERTA SECRETA! Você encontrou uma criatura escondida do Natal!` : ''}${itemEventoRecebido ? `\n🎁 Item de evento obtido: ${itemEventoRecebido.nome} (+1 sorte permanente)` : ''}${evento ? `\n🍀 Evento ativo: ${evento.nome} (+${evento.bonusSorte} sorte temporária)\n✨ Bônus permanente de sorte: +${Number(jogador.bonusSorteEvento || 0)}/5` : ''}${figurinhaObtida ? `\n🎴 Figurinha encontrada: ${figurinhaObtida.nome} (${figurinhaObtida.raridade}) — ${figurinhaObtida.id}` : ''}${mensagemExtra}`;
+        if (['lendario','divina'].includes(raridade) || peixeSecreto) {
+            const imagemPeixe = await gerarImagemPeixe(peixe.nome, raridade, peso, marAtual.nome);
+            await enviar(sock, jid, { image: imagemPeixe, caption: resumoCaptura });
+        } else {
+            await texto(sock, jid, resumoCaptura);
+        }
     } catch (erro) {
         console.error('[PESCA] Erro:', erro);
 
@@ -1635,6 +1731,20 @@ Use *!venderpeixes* para vender todos os peixes disponíveis ou *!venderpeixes $
     } finally {
         pescariasEmAndamento.delete(id);
     }
+}
+
+function montarIndicePeixes() {
+    const grupos = { comum: [], incomum: [], raro: [], epico: [], lendario: [], divina: [] };
+    for (const [raridade, lista] of Object.entries(peixesDisponiveis)) {
+        if (!grupos[raridade]) continue;
+        for (const peixe of lista) grupos[raridade].push(peixe.nome);
+    }
+    for (const lista of Object.values(PEIXES_EVENTO_PESCA)) {
+        for (const peixe of lista) if (grupos[peixe.raridade]) grupos[peixe.raridade].push(`${peixe.nome} (evento)`);
+    }
+    const rotulos = { comum: 'COMUNS', incomum: 'INCOMUNS', raro: 'RAROS', epico: 'ÉPICOS', lendario: 'LENDÁRIOS', divina: 'DIVINOS' };
+    const linhas = Object.entries(grupos).map(([raridade, nomes]) => `*${rotulos[raridade]} (${nomes.length})*\n${nomes.length ? nomes.map(n => `• ${n}`).join('\n') : 'Nenhum cadastrado'}`);
+    return `📖 *ÍNDICE DE PEIXES DO WABOT*\n\n${linhas.join('\n\n')}\n\n🎄 O índice mostra espécies catalogadas e peixes de eventos. Algumas descobertas especiais de Natal são secretas e não aparecem aqui.`;
 }
 
 function montarColecaoPesca(id, nome) {
@@ -3042,7 +3152,9 @@ function obterJogadorRPG(id, nome) {
     p.economia.fazendas = Math.max(0, Math.min(3, Number(p.economia.fazendas) || 0));
     p.economia.plantacao ||= null;
     p.economia.emprego ||= null;
-    p.economia.trabalhoAte = Math.max(0, Number(p.economia.trabalhoAte) || 0);
+    p.economia.trabalhoAte = Math.max(0, Number(p.economia.trabalhoAte) || 0); // compatibilidade com versões anteriores
+    p.economia.trabalhoHistorico = Array.isArray(p.economia.trabalhoHistorico) ? p.economia.trabalhoHistorico.filter(Number.isFinite) : [];
+    p.economia.trabalhoDesafio ||= null;
     p.economia.recursos ||= { madeira: 0, pedra: 0, trigo: 0, ervas: 0 };
     for (const recurso of ['madeira','pedra','trigo','ervas']) p.economia.recursos[recurso] = Math.max(0, Number(p.economia.recursos[recurso]) || 0);
     return p;
@@ -3995,19 +4107,131 @@ const RPG_EDIFICIOS_CIDADE = {
     serraria: { nome: 'Serraria', custo: 2200, recurso: 'madeira', materialQtd: 20, bonus: 'Desbloqueia a produção comunitária de madeira.' },
     pedreira: { nome: 'Pedreira', custo: 2600, recurso: 'pedra', materialQtd: 18, bonus: 'Desbloqueia a produção comunitária de pedra.' },
     mercado: { nome: 'Mercado central', custo: 3200, recurso: 'madeira', materialQtd: 25, bonus: 'Aumenta em 5% o valor recebido ao vender colheitas.' },
-    muralha: { nome: 'Muralha', custo: 4000, recurso: 'pedra', materialQtd: 35, bonus: 'Aumenta a reputação e a defesa da cidade.' }
+    muralha: { nome: 'Muralha', custo: 4000, recurso: 'pedra', materialQtd: 35, bonus: 'Aumenta a reputação e a defesa da cidade.' },
+    moradia: { nome: 'Conjunto habitacional', custo: 1500, recurso: 'madeira', materialQtd: 15, bonus: 'Aumenta em 10 vagas a capacidade de moradores NPC. Pode ser ampliado até o nível 10.' }
 };
+
+const RPG_NOMES_MORADORES = ['Aldo','Amélia','Bento','Cecília','Dário','Elisa','Flora','Gaspar','Helena','Ícaro','Júlia','Kai','Lia','Marcos','Nina','Otávio','Pietra','Ravi','Sofia','Téo','Ursula','Valter','Yara','Zeca'];
+function capacidadeMoradoresCidade(cidade) {
+    const nivelMoradia = Math.max(0, Number(cidade.edificios?.moradia?.nivel) || 0);
+    return Math.min(108, 8 + nivelMoradia * 10);
+}
+function adicionarMoradorNPC(cidade) {
+    inicializarMoradoresCidade(cidade);
+    if (cidade.moradoresNPC.length >= capacidadeMoradoresCidade(cidade)) return null;
+    const profissoes = Object.keys(RPG_TRABALHOS);
+    const contagem = Object.fromEntries(profissoes.map(p => [p, cidade.moradoresNPC.filter(m => m.profissao === p).length]));
+    const menor = Math.min(...Object.values(contagem));
+    const opcoes = profissoes.filter(p => contagem[p] === menor);
+    const profissao = opcoes[randomInt(0, opcoes.length)];
+    const nomesUsados = new Set(cidade.moradoresNPC.map(m => normalizar(m.nome)));
+    const disponiveis = RPG_NOMES_MORADORES.filter(n => !nomesUsados.has(normalizar(n)));
+    const nome = disponiveis.length ? aleatorio(disponiveis) : `${aleatorio(RPG_NOMES_MORADORES)} ${cidade.moradoresNPC.length + 1}`;
+    const morador = { id: `NPC${Date.now().toString(36).toUpperCase()}${cidade.moradoresNPC.length + 1}`, nome, profissao, salario: 8 + randomInt(0, 6) * 2, ativo: true, chegouEm: Date.now() };
+    cidade.moradoresNPC.push(morador);
+    return morador;
+}
+
+const RPG_OPINIOES_CIDADE = [
+    { tipo: 'reclamacao', texto: 'As ruas estão precisando de manutenção. Uma muralha ou melhoria urbana deixaria a cidade mais segura.', custo: 350, reputacao: 7 },
+    { tipo: 'ideia', texto: 'Poderíamos construir um mercado central para movimentar o comércio local.', custo: 450, reputacao: 9 },
+    { tipo: 'reclamacao', texto: 'O estoque de alimentos está baixo. Seria bom investir na produção de trigo.', custo: 250, reputacao: 6 },
+    { tipo: 'ideia', texto: 'Uma fazenda comunitária ajudaria os moradores e fortaleceria a economia.', custo: 400, reputacao: 8 },
+    { tipo: 'reclamacao', texto: 'Faltam materiais para as construções. Precisamos organizar melhor a coleta de madeira e pedra.', custo: 300, reputacao: 6 },
+    { tipo: 'ideia', texto: 'Uma serraria ou pedreira poderia aumentar a produção de recursos da cidade.', custo: 500, reputacao: 10 }
+];
+function agoraSeguroCidade() { return Date.now(); }
+function inicializarMoradoresCidade(cidade) {
+    if (!Array.isArray(cidade.moradoresNPC)) {
+        const profissoes = ['agricultor','lenhador','minerador','herbalista'];
+        cidade.moradoresNPC = Array.from({ length: 8 }, (_, i) => ({
+            id: `NPC${i+1}`,
+            nome: RPG_NOMES_MORADORES[(i + Math.floor(Math.random() * RPG_NOMES_MORADORES.length)) % RPG_NOMES_MORADORES.length],
+            profissao: profissoes[i % profissoes.length],
+            salario: 8 + (i % 5) * 2,
+            ativo: true
+        }));
+    }
+    cidade.opinioesNPC ||= [];
+    cidade.proximaSimulacaoNPC = Math.max(0, Number(cidade.proximaSimulacaoNPC) || Date.now());
+    cidade.impostosNPCTotal = Math.max(0, Number(cidade.impostosNPCTotal) || 0);
+    cidade.ciclosNPC = Math.max(0, Number(cidade.ciclosNPC) || 0);
+    cidade.ultimoCrescimentoNPC = Math.max(0, Number(cidade.ultimoCrescimentoNPC) || agoraSeguroCidade());
+    cidade.ultimoFestivalNPC = Math.max(0, Number(cidade.ultimoFestivalNPC) || 0);
+    cidade.edificios ||= {};
+    cidade.estoque ||= { madeira: 0, pedra: 0, trigo: 0, ervas: 0 };
+    for (const r of ['madeira','pedra','trigo','ervas']) cidade.estoque[r] = Math.max(0, Number(cidade.estoque[r]) || 0);
+}
+function simularEconomiaMoradores(cidade, agora = Date.now()) {
+    inicializarMoradoresCidade(cidade);
+    const intervalo = 30 * 60 * 1000;
+    if (!cidade.proximaSimulacaoNPC) cidade.proximaSimulacaoNPC = agora;
+    const ciclos = Math.min(48, Math.floor((agora - cidade.proximaSimulacaoNPC) / intervalo));
+    if (ciclos <= 0) return { ciclos: 0, impostos: 0, recursos: {} };
+    let impostos = 0;
+    const recursos = { madeira: 0, pedra: 0, trigo: 0, ervas: 0 };
+    for (let ciclo = 0; ciclo < ciclos; ciclo++) {
+        for (const morador of cidade.moradoresNPC) {
+            if (morador.ativo === false) continue;
+            const imposto = Math.max(1, Math.floor((Number(morador.salario) || 10) * 0.20));
+            impostos += imposto;
+            const trabalho = RPG_TRABALHOS[morador.profissao];
+            if (trabalho) recursos[trabalho.recurso] += 1;
+        }
+    }
+    // Crescimento orgânico: uma oportunidade por dia, condicionada à reputação e moradia.
+    const diaMs = 24 * 60 * 60 * 1000;
+    let tesouroDisponivel = Math.max(0, Number(cidade.tesouro) || 0);
+    if (agora - cidade.ultimoCrescimentoNPC >= diaMs) {
+        const dias = Math.min(30, Math.floor((agora - cidade.ultimoCrescimentoNPC) / diaMs));
+        for (let d = 0; d < dias; d++) {
+            if (cidade.reputacao >= 25 && tesouroDisponivel + impostos >= 200 && cidade.moradoresNPC.length < capacidadeMoradoresCidade(cidade)) {
+                const novo = adicionarMoradorNPC(cidade);
+                if (novo) {
+                    const custoRestante = Math.max(0, 200 - impostos);
+                    impostos = Math.max(0, impostos - 200);
+                    tesouroDisponivel = Math.max(0, tesouroDisponivel - custoRestante);
+                    cidade.reputacao = Math.max(0, cidade.reputacao - 2);
+                }
+            }
+        }
+        cidade.ultimoCrescimentoNPC += dias * diaMs;
+    }
+    cidade.tesouro = tesouroDisponivel + impostos;
+    for (const r of Object.keys(recursos)) cidade.estoque[r] = (Number(cidade.estoque[r]) || 0) + recursos[r];
+    cidade.impostosNPCTotal += impostos;
+    cidade.ciclosNPC += ciclos;
+    cidade.proximaSimulacaoNPC += ciclos * intervalo;
+    return { ciclos, impostos, recursos };
+}
 
 async function processarEconomiaRPG(id, nome, args, j) {
     const acao = normalizar(args[0] || '');
     const e = j.economia;
     sistemasV310.cidades ||= {};
     sistemasV310.membrosCidade ||= {};
-    const chaveCidade = encontrarChaveUsuario(sistemasV310.membrosCidade, id);
-    const cidadeId = chaveCidade ? sistemasV310.membrosCidade[chaveCidade] : null;
-    const cidade = cidadeId ? sistemasV310.cidades[cidadeId] : null;
-    if (cidade) { cidade.membros ||= []; cidade.edificios ||= {}; cidade.estoque ||= { madeira: 0, pedra: 0, trigo: 0, ervas: 0 }; cidade.tesouro = Math.max(0, Number(cidade.tesouro) || 0); }
+    let chaveCidade = encontrarChaveUsuario(sistemasV310.membrosCidade, id);
+    let cidadeId = chaveCidade ? sistemasV310.membrosCidade[chaveCidade] : null;
+    let cidade = cidadeId ? sistemasV310.cidades[cidadeId] : null;
+
+    // Recuperação compatível com cidades antigas: se o índice membrosCidade
+    // estiver ausente/desatualizado, procura o jogador diretamente em membros
+    // e também considera o fundador. Em seguida repara o índice para os próximos usos.
+    if (!cidade) {
+        const encontrada = Object.entries(sistemasV310.cidades).find(([idCidade, registro]) =>
+            Array.isArray(registro?.membros) && registro.membros.some(membro => mesmoUsuario(membro, id))
+            || mesmoUsuario(registro?.lider, id)
+        );
+        if (encontrada) {
+            cidadeId = encontrada[0];
+            cidade = encontrada[1];
+            sistemasV310.membrosCidade[id] = cidadeId;
+            chaveCidade = id;
+        }
+    }
+    if (cidade) { cidade.membros ||= []; cidade.edificios ||= {}; cidade.estoque ||= { madeira: 0, pedra: 0, trigo: 0, ervas: 0 }; cidade.tesouro = Math.max(0, Number(cidade.tesouro) || 0); inicializarMoradoresCidade(cidade); }
     const salvarTudo = async () => Promise.all([salvarRPG(), salvarSistemas310()]);
+    const simulacaoCidade = cidade && acao === 'cidade' && normalizar(args[1] || 'status') !== 'ranking' ? simularEconomiaMoradores(cidade) : { ciclos: 0, impostos: 0, recursos: {} };
 
     if (acao === 'fazenda') {
         const sub = normalizar(args[1] || 'status');
@@ -4064,23 +4288,113 @@ async function processarEconomiaRPG(id, nome, args, j) {
         if (!trabalho) return 'Emprego inválido. Use !rpg trabalhos.';
         if (j.nivel < trabalho.nivel) return `Você precisa estar no nível ${trabalho.nivel} para exercer essa profissão.`;
         e.emprego = tipo; await salvarRPG();
-        return `📋 *CONTRATO DE TRABALHO ASSINADO*\nProfissão: ${trabalho.nome}\nSalário por expediente: ${trabalho.minimo}–${trabalho.maximo} moedas RPG\nUse !rpg trabalhar. Há intervalo de 4 horas entre expedientes.`;
+        return `📋 *CONTRATO DE TRABALHO ASSINADO*\nProfissão: ${trabalho.nome}\nSalário por expediente: ${trabalho.minimo}–${trabalho.maximo} moedas RPG\nUse !rpg trabalhar para iniciar o minijogo da profissão. Limite: 3 expedientes a cada 30 minutos.`;
     }
-    if (acao === 'trabalhar') {
+    if (acao === 'trabalhar' || acao === 'trabalho') {
         if (!e.emprego || !RPG_TRABALHOS[e.emprego]) return 'Você ainda não tem profissão. Use !rpg trabalhos e depois !rpg emprego NOME.';
-        if (Date.now() < e.trabalhoAte) return `⏳ Você já trabalhou recentemente. Próximo expediente em ${Math.ceil((e.trabalhoAte-Date.now())/60000)} minuto(s).`;
         const t = RPG_TRABALHOS[e.emprego];
         if (j.nivel < t.nivel) return `Seu nível atual não atende ao requisito ${t.nivel}.`;
-        const salario = randomInt(t.minimo, t.maximo + 1) + Math.floor(j.nivel * 3);
-        const qtd = randomInt(t.qtd[0], t.qtd[1] + 1);
-        const bonusCidade = cidade?.edificios?.fazenda && e.emprego === 'agricultor' ? Math.floor(salario * .10) : 0;
-        j.moedas += salario + bonusCidade; e.recursos[t.recurso] += qtd; e.trabalhoAte = Date.now() + 4 * 60 * 60 * 1000;
-        const subidas = await adicionarXPRPG(j, t.xp);
+
+        const agora = Date.now();
+        const janela = 30 * 60 * 1000;
+        e.trabalhoHistorico = (e.trabalhoHistorico || []).filter(ts => Number.isFinite(ts) && agora - ts < janela);
+        const restantes = Math.max(0, 3 - e.trabalhoHistorico.length);
+        if (restantes <= 0) {
+            const liberaEm = Math.min(...e.trabalhoHistorico) + janela;
+            return `⏳ Você já concluiu 3 expedientes nos últimos 30 minutos. Tente novamente em ${Math.max(1, Math.ceil((liberaEm - agora) / 60000))} minuto(s).`;
+        }
+
+        // Responder um desafio já iniciado.
+        if (args[1] !== undefined) {
+            const desafio = e.trabalhoDesafio;
+            if (!desafio || desafio.profissao !== e.emprego) return 'Você não tem um desafio de trabalho ativo. Use !rpg trabalhar para iniciar um.';
+            if (agora > desafio.expiraEm) {
+                e.trabalhoDesafio = null;
+                await salvarRPG();
+                return '⌛ O desafio expirou. Inicie outro com !rpg trabalhar.';
+            }
+            const resposta = normalizar(args.slice(1).join(' ').trim());
+            if (resposta !== normalizar(String(desafio.resposta))) {
+                e.trabalhoHistorico.push(agora);
+                e.trabalhoDesafio = null;
+                await salvarRPG();
+                return `❌ Resposta incorreta. O expediente não foi concluído. Você ainda pode tentar ${Math.max(0, 3 - e.trabalhoHistorico.length)} vez(es) nesta janela de 30 minutos.`;
+            }
+
+            const salario = randomInt(t.minimo, t.maximo + 1) + Math.floor(j.nivel * 3);
+            const qtd = randomInt(t.qtd[0], t.qtd[1] + 1);
+            const bonusCidade = cidade?.edificios?.fazenda && e.emprego === 'agricultor' ? Math.floor(salario * .10) : 0;
+            j.moedas += salario + bonusCidade;
+            e.recursos[t.recurso] += qtd;
+            e.trabalhoHistorico.push(agora);
+            e.trabalhoDesafio = null;
+            const subidas = await adicionarXPRPG(j, t.xp);
+            await salvarRPG();
+            const feitos = e.trabalhoHistorico.length;
+            return `🧰 *EXPEDIENTE CONCLUÍDO!*
+Profissão: ${t.nome}
+Minijogo: aprovado
+Salário: ${salario + bonusCidade} moedas RPG
+Produção: +${qtd} ${t.recurso}
+Experiência: +${t.xp} XP${subidas.length ? `\nNível alcançado: ${j.nivel}` : ''}
+Expedientes nesta janela: ${feitos}/3
+Você pode trabalhar novamente após iniciar outro desafio. O limite é 3 conclusões a cada 30 minutos.`;
+        }
+
+        if (e.trabalhoDesafio && e.trabalhoDesafio.profissao === e.emprego && agora <= e.trabalhoDesafio.expiraEm) {
+            return `📋 Você já tem um desafio em andamento:\n${e.trabalhoDesafio.pergunta}\n\nResponda com: !rpg trabalhar SUA_RESPOSTA\nO desafio expira em até 5 minutos.`;
+        }
+
+        let pergunta = '';
+        let resposta = '';
+        if (e.emprego === 'agricultor') {
+            const a = randomInt(3, 9), b = randomInt(2, 8);
+            pergunta = `🌾 *MINIJOGO — COLHEITA*\nVocê colheu ${a} espigas de um canteiro e ${b} de outro. Quantas espigas conseguiu ao todo?`;
+            resposta = String(a + b);
+        } else if (e.emprego === 'lenhador') {
+            const inicio = randomInt(2, 6), passo = randomInt(2, 5);
+            const seq = [inicio, inicio + passo, inicio + passo * 2, inicio + passo * 3];
+            pergunta = `🪓 *MINIJOGO — CORTE PRECISO*\nComplete a sequência de toras: ${seq.join(' — ')} — ?\nQual é o próximo número?`;
+            resposta = String(inicio + passo * 4);
+        } else if (e.emprego === 'minerador') {
+            const a = randomInt(3, 9), b = randomInt(2, 7);
+            pergunta = `⛏️ *MINIJOGO — CONTAGEM MINERAL*\nVocê encontrou ${a} veios com ${b} pedras cada. Quantas pedras encontrou no total?`;
+            resposta = String(a * b);
+        } else {
+            const opcoes = [
+                ['camomila', 'hortela', 'alecrim'],
+                ['lavanda', 'boldo', 'erva-doce'],
+                [' gengibre', 'capim-limao', 'guaco']
+            ];
+            const plantas = opcoes[randomInt(0, opcoes.length)].map(x => x.trim());
+            pergunta = `🌿 *MINIJOGO — MEMÓRIA DAS ERVAS*\nObserve a sequência: ${plantas.join(' → ')}.\nQual é a erva que aparece no meio?`;
+            resposta = plantas[1];
+        }
+        e.trabalhoDesafio = { profissao: e.emprego, pergunta, resposta, criadoEm: agora, expiraEm: agora + 5 * 60 * 1000 };
         await salvarRPG();
-        return `🧰 *EXPEDIENTE CONCLUÍDO*\nProfissão: ${t.nome}\nSalário: ${salario + bonusCidade} moedas RPG\nProdução: +${qtd} ${t.recurso}\nExperiência: +${t.xp} XP${subidas.length ? `\nNível alcançado: ${j.nivel}` : ''}\nPróximo expediente em 4 horas.`;
+        return `${pergunta}\n\nResponda com: !rpg trabalhar SUA_RESPOSTA\nVocê tem 5 minutos. Expedientes disponíveis nesta janela: ${restantes}/3.`;
     }
     if (acao === 'cidade') {
-        const sub = normalizar(args[1] || 'status');
+        let sub = normalizar(args[1] || 'status');
+        // Aceita variações comuns de digitação nos subcomandos de cidade.
+        const aliasesCidade = {
+            atrarir: 'atrair', atrair: 'atrair', recrutar: 'atrair',
+            morador: 'moradores', populacao: 'moradores', população: 'moradores',
+            trabalhador: 'empregos', trabalho: 'empregos', emprego: 'empregos',
+            reclamacao: 'pauta', reclamacoes: 'pauta', ouvir: 'pauta', sugestoes: 'pauta',
+            atender: 'resolver', construcao: 'construir', casas: 'construir'
+        };
+        sub = aliasesCidade[sub] || sub;
+        const subcomandosCidade = ['criar','entrar','sair','atrair','recrutar','festival','ajudar','doar','moradores','populacao','empregos','trabalhadores','pauta','ouvir','reclamacoes','resolver','atender','construir','status','ver','ranking'];
+        if (!subcomandosCidade.includes(sub)) {
+            const candidatos = subcomandosCidade
+                .map(opcao => ({ opcao, distancia: distanciaEdicao(sub, opcao) }))
+                .filter(item => item.distancia <= 2)
+                .sort((a,b) => a.distancia - b.distancia || a.opcao.localeCompare(b.opcao));
+            if (candidatos.length && (candidatos.length === 1 || candidatos[0].distancia < candidatos[1].distancia)) {
+                sub = candidatos[0].opcao;
+            }
+        }
         if (sub === 'criar') {
             const nomeCidade = args.slice(2).join(' ').trim().replace(/[\n\r]/g, ' ');
             if (cidade) return 'Você já faz parte de uma cidade. Saia dela antes de fundar outra.';
@@ -4089,7 +4403,8 @@ async function processarEconomiaRPG(id, nome, args, j) {
             if (Object.values(sistemasV310.cidades).some(c => normalizar(c.nome) === normalizar(nomeCidade))) return 'Já existe uma cidade com esse nome.';
             const novoId = `C${Date.now().toString(36).toUpperCase()}`;
             j.moedas -= 5000;
-            sistemasV310.cidades[novoId] = { id: novoId, nome: nomeCidade, lider: id, membros: [id], tesouro: 0, nivel: 1, reputacao: 0, edificios: {}, estoque: { madeira: 0, pedra: 0, trigo: 0, ervas: 0 }, criadaEm: Date.now() };
+            sistemasV310.cidades[novoId] = { id: novoId, nome: nomeCidade, lider: id, membros: [id], tesouro: 0, nivel: 1, reputacao: 0, edificios: {}, estoque: { madeira: 0, pedra: 0, trigo: 0, ervas: 0 }, criadaEm: Date.now(), moradoresNPC: [], opinioesNPC: [], proximaSimulacaoNPC: Date.now(), impostosNPCTotal: 0, ciclosNPC: 0 };
+            inicializarMoradoresCidade(sistemasV310.cidades[novoId]);
             sistemasV310.membrosCidade[id] = novoId;
             await salvarTudo();
             return `🏙️ *CIDADE FUNDADA: ${nomeCidade.toUpperCase()}*\nID: ${novoId}\nFundador: ${nome}\nNível: 1\nTesouro: 0\n\nConvide outros jogadores compartilhando o ID. Eles podem usar !rpg cidade entrar ${novoId}.`;
@@ -4109,7 +4424,36 @@ async function processarEconomiaRPG(id, nome, args, j) {
             cidade.membros = cidade.membros.filter(m => !mesmoUsuario(m,id)); delete sistemasV310.membrosCidade[chaveCidade];
             await salvarSistemas310(); return `Você saiu de ${cidade.nome}.`;
         }
-        if (sub === 'ajudar' || sub === 'doar') {
+        if (sub === 'atrair' || sub === 'recrutar') {
+            if (!cidade) return 'Você precisa pertencer a uma cidade.';
+            const capacidade = capacidadeMoradoresCidade(cidade);
+            if (cidade.moradoresNPC.length >= capacidade) return `A cidade está no limite de moradia (${capacidade} NPCs). Construa ou amplie !rpg cidade construir moradia.`;
+            const custo = 300 + cidade.moradoresNPC.length * 35;
+            if (cidade.tesouro < custo) return `Atrair um novo morador custa ${custo} moedas do tesouro. Saldo: ${cidade.tesouro}.`;
+            const novo = adicionarMoradorNPC(cidade);
+            if (!novo) return 'Não há vagas habitacionais disponíveis.';
+            cidade.tesouro -= custo; cidade.reputacao += 2;
+            await salvarSistemas310();
+            return `🏡 *NOVO MORADOR CHEGOU!*\n${novo.nome} mudou-se para ${cidade.nome}.\nProfissão: ${RPG_TRABALHOS[novo.profissao].nome}\nPopulação NPC: ${cidade.moradoresNPC.length}/${capacidade}\nCusto: ${custo} moedas do tesouro.`;
+        }
+        if (sub === 'festival') {
+            if (!cidade) return 'Você precisa pertencer a uma cidade.';
+            if (!mesmoUsuario(cidade.lider,id)) return 'Somente o fundador pode organizar um festival municipal.';
+            if (Date.now() - (Number(cidade.ultimoFestivalNPC) || 0) < 24 * 60 * 60 * 1000) return `A cidade já organizou um festival recentemente. Próximo em ${formatarTempoEvento(24 * 60 * 60 * 1000 - (Date.now() - cidade.ultimoFestivalNPC))}.`;
+            const custo = 1200;
+            if (cidade.tesouro < custo) return `O festival custa ${custo} moedas do tesouro. Saldo: ${cidade.tesouro}.`;
+            const vagas = Math.max(0, capacidadeMoradoresCidade(cidade) - cidade.moradoresNPC.length);
+            const limite = Math.min(vagas, randomInt(2, 4));
+            if (!limite) return `Não há vagas para novos moradores. Amplie as moradias: !rpg cidade construir moradia.`;
+            const novos = [];
+            for (let i = 0; i < limite; i++) { const n = adicionarMoradorNPC(cidade); if (n) novos.push(n); }
+            cidade.tesouro -= custo; cidade.reputacao += 5 + novos.length * 2; cidade.ultimoFestivalNPC = Date.now();
+            await salvarSistemas310();
+            return `🎉 *FESTIVAL DA CIDADE CONCLUÍDO!*\nO evento atraiu ${novos.length} novo(s) morador(es): ${novos.map(n => n.nome).join(', ')}.\nCusto: ${custo} moedas.\nPopulação NPC: ${cidade.moradoresNPC.length}/${capacidadeMoradoresCidade(cidade)}.`;
+        }
+        // Contribuição monetária e doação de materiais são ações distintas.
+        // Não agrupar 'doar' com 'ajudar': isso fazia o parser interpretar o recurso como moedas.
+        if (sub === 'ajudar') {
             if (!cidade) return 'Você precisa morar em uma cidade para contribuir.';
             const valor = Math.floor(Number(args[2]));
             if (!Number.isInteger(valor) || valor < 1 || j.moedas < valor) return `Informe um valor válido de moedas RPG. Saldo: ${j.moedas}.`;
@@ -4118,21 +4462,75 @@ async function processarEconomiaRPG(id, nome, args, j) {
         }
         if (sub === 'doar') {
             if (!cidade) return 'Você precisa pertencer a uma cidade.';
-            const recurso = normalizar(args[2] || ''); const qtd = Math.floor(Number(args[3]));
-            if (!['madeira','pedra','trigo','ervas'].includes(recurso) || !Number.isInteger(qtd) || qtd < 1 || e.recursos[recurso] < qtd) return 'Use !rpg cidade doar madeira|pedra|trigo|ervas QUANTIDADE e tenha os recursos no estoque pessoal.';
-            e.recursos[recurso] -= qtd; cidade.estoque[recurso] = (Number(cidade.estoque[recurso]) || 0) + qtd; cidade.reputacao += Math.max(1, Math.floor(qtd/5));
-            await salvarTudo(); return `📦 Você doou ${qtd} ${recurso} para ${cidade.nome}. Estoque comunitário: ${cidade.estoque[recurso]}.`;
+            const recurso = normalizar(args[2] || '');
+            const qtdTexto = String(args[3] ?? '').trim();
+            const qtd = Number(qtdTexto);
+            if (!['madeira','pedra','trigo','ervas'].includes(recurso) || !/^\d+$/.test(qtdTexto) || !Number.isSafeInteger(qtd) || qtd < 1) {
+                return 'Formato: !rpg cidade doar RECURSO QUANTIDADE\nRecursos: madeira, pedra, trigo ou ervas. Exemplo: !rpg cidade doar madeira 10.';
+            }
+            e.recursos ||= { madeira: 0, pedra: 0, trigo: 0, ervas: 0 };
+            e.recursos[recurso] = Math.max(0, Number(e.recursos[recurso]) || 0);
+            if (e.recursos[recurso] < qtd) return `Você possui apenas ${e.recursos[recurso]} ${recurso}; não é possível doar ${qtd}.`;
+            cidade.estoque ||= { madeira: 0, pedra: 0, trigo: 0, ervas: 0 };
+            e.recursos[recurso] -= qtd;
+            cidade.estoque[recurso] = (Number(cidade.estoque[recurso]) || 0) + qtd;
+            cidade.reputacao += Math.max(1, Math.floor(qtd/5));
+            await salvarTudo();
+            return `📦 *DOAÇÃO DE RECURSOS CONCLUÍDA*\nVocê doou ${qtd} ${recurso} para ${cidade.nome}.\nSeu estoque: ${e.recursos[recurso]} ${recurso}.\nEstoque comunitário: ${cidade.estoque[recurso]} ${recurso}.\nReputação da cidade: ${cidade.reputacao}.`;
+        }
+        if (sub === 'moradores' || sub === 'populacao') {
+            if (!cidade) return 'Você precisa pertencer a uma cidade.';
+            const lista = cidade.moradoresNPC.map((m, i) => `${i+1}. ${m.nome} — ${RPG_TRABALHOS[m.profissao]?.nome || 'Sem emprego'} (${m.ativo === false ? 'inativo' : 'trabalhando'})`);
+            await salvarSistemas310();
+            return `👥 *MORADORES DE ${cidade.nome.toUpperCase()}*\nPopulação fictícia: ${cidade.moradoresNPC.length}/${capacidadeMoradoresCidade(cidade)}\n\n${lista.join('\n')}\n\nUse !rpg cidade empregos para ver a produção dos trabalhadores.`;
+        }
+        if (sub === 'empregos' || sub === 'trabalhadores') {
+            if (!cidade) return 'Você precisa pertencer a uma cidade.';
+            const resumo = Object.entries(RPG_TRABALHOS).map(([k,t]) => {
+                const qtd = cidade.moradoresNPC.filter(m => m.ativo !== false && m.profissao === k).length;
+                return `• ${t.nome}: ${qtd} NPC(s) — produz ${qtd} ${t.recurso} por ciclo de 30 min`;
+            });
+            await salvarSistemas310();
+            return `🧰 *EMPREGOS DA CIDADE — ${cidade.nome}*\n${resumo.join('\n')}\n\nOs NPCs trabalham automaticamente. A cada 30 minutos, também pagam impostos ao tesouro.\nUse !rpg cidade atrair para contratar 1 morador ou !rpg cidade festival para atrair 2–3 moradores (24h).`;
+        }
+        if (sub === 'pauta' || sub === 'ouvir' || sub === 'reclamacoes' || sub === 'reclamações') {
+            if (!cidade) return 'Você precisa pertencer a uma cidade.';
+            let pauta = cidade.opinioesNPC.find(x => x.status === 'aberta');
+            if (!pauta) {
+                const modelo = RPG_OPINIOES_CIDADE[randomInt(0, RPG_OPINIOES_CIDADE.length)];
+                pauta = { id: `P${Date.now().toString(36).toUpperCase()}`, ...modelo, morador: cidade.moradoresNPC[randomInt(0, cidade.moradoresNPC.length)]?.nome || 'Morador', status: 'aberta', criadaEm: Date.now() };
+                cidade.opinioesNPC.push(pauta);
+                if (cidade.opinioesNPC.length > 20) cidade.opinioesNPC = cidade.opinioesNPC.slice(-20);
+            }
+            await salvarSistemas310();
+            return `📣 *VOZ DOS MORADORES — ${cidade.nome}*\n${pauta.tipo === 'ideia' ? '💡 SUGESTÃO' : '⚠️ RECLAMAÇÃO'} de ${pauta.morador}:\n${pauta.texto}\n\nCusto para atender: ${pauta.custo} moedas do tesouro\nRecompensa: +${pauta.reputacao} reputação\nID: ${pauta.id}\n\nAtender: !rpg cidade resolver ${pauta.id}`;
+        }
+        if (sub === 'resolver' || sub === 'atender') {
+            if (!cidade) return 'Você precisa pertencer a uma cidade.';
+            if (!mesmoUsuario(cidade.lider, id)) return 'Somente o fundador pode autorizar o uso do tesouro para atender solicitações.';
+            const pauta = cidade.opinioesNPC.find(x => x.id === String(args[2] || '').toUpperCase() && x.status === 'aberta');
+            if (!pauta) return 'Solicitação não encontrada ou já atendida. Use !rpg cidade pauta.';
+            if (cidade.tesouro < pauta.custo) return `Tesouro insuficiente. São necessárias ${pauta.custo} moedas; saldo: ${cidade.tesouro}.`;
+            cidade.tesouro -= pauta.custo;
+            cidade.reputacao += pauta.reputacao;
+            pauta.status = 'atendida'; pauta.atendidaEm = Date.now();
+            await salvarSistemas310();
+            return `✅ *SOLICITAÇÃO ATENDIDA!*\nA cidade ${cidade.nome} atendeu a ${pauta.tipo === 'ideia' ? 'ideia' : 'reclamação'} de ${pauta.morador}.\nReputação: +${pauta.reputacao}\nTesouro restante: ${cidade.tesouro}.`;
         }
         if (sub === 'construir') {
             if (!cidade) return 'Você precisa pertencer a uma cidade.';
             if (!mesmoUsuario(cidade.lider,id)) return 'Somente o fundador pode autorizar construções nesta versão.';
             const tipo = normalizar(args[2] || ''); const edificio = RPG_EDIFICIOS_CIDADE[tipo];
             if (!edificio) return `Edifício inválido. Opções: ${Object.keys(RPG_EDIFICIOS_CIDADE).join(', ')}.`;
-            if (cidade.edificios[tipo]) return 'Esse edifício já foi construído.';
-            if (cidade.tesouro < edificio.custo) return `Tesouro insuficiente. ${edificio.nome} custa ${edificio.custo}; tesouro atual: ${cidade.tesouro}.`;
-            if ((Number(cidade.estoque[edificio.recurso]) || 0) < edificio.materialQtd) return `Materiais insuficientes: ${edificio.nome} exige ${edificio.materialQtd} ${edificio.recurso}. Estoque: ${cidade.estoque[edificio.recurso] || 0}. Doe com !rpg cidade doar ${edificio.recurso} QUANTIDADE.`;
-            cidade.tesouro -= edificio.custo; cidade.estoque[edificio.recurso] -= edificio.materialQtd; cidade.edificios[tipo] = { nivel: 1, construidaEm: Date.now() }; cidade.nivel += 1;
-            await salvarSistemas310(); return `🏗️ *OBRA CONCLUÍDA: ${edificio.nome.toUpperCase()}*\n${edificio.bonus}\nNível da cidade: ${cidade.nivel}\nTesouro restante: ${cidade.tesouro}.`;
+            const nivelAtual = Number(cidade.edificios[tipo]?.nivel) || 0;
+            if (nivelAtual && tipo !== 'moradia') return 'Esse edifício já foi construído.';
+            if (tipo === 'moradia' && nivelAtual >= 10) return 'O conjunto habitacional já atingiu o nível máximo (10).';
+            const custoObra = tipo === 'moradia' ? edificio.custo * (nivelAtual + 1) : edificio.custo;
+            const materialObra = tipo === 'moradia' ? edificio.materialQtd * (nivelAtual + 1) : edificio.materialQtd;
+            if (cidade.tesouro < custoObra) return `Tesouro insuficiente. ${edificio.nome} nível ${nivelAtual + 1} custa ${custoObra}; tesouro atual: ${cidade.tesouro}.`;
+            if ((Number(cidade.estoque[edificio.recurso]) || 0) < materialObra) return `Materiais insuficientes: ${edificio.nome} exige ${materialObra} ${edificio.recurso}. Estoque: ${cidade.estoque[edificio.recurso] || 0}. Doe com !rpg cidade doar ${edificio.recurso} QUANTIDADE.`;
+            cidade.tesouro -= custoObra; cidade.estoque[edificio.recurso] -= materialObra; cidade.edificios[tipo] = { nivel: nivelAtual + 1, construidaEm: Date.now() }; cidade.nivel += 1;
+            await salvarSistemas310(); return `🏗️ *OBRA CONCLUÍDA: ${edificio.nome.toUpperCase()}*\n${edificio.bonus}\nNível do edifício: ${nivelAtual + 1}\nCapacidade de NPCs: ${capacidadeMoradoresCidade(cidade)}\nNível da cidade: ${cidade.nivel}\nTesouro restante: ${cidade.tesouro}.`;
         }
         if (sub === 'status' || sub === 'ver' || sub === 'ranking') {
             if (sub === 'ranking') {
@@ -4140,9 +4538,11 @@ async function processarEconomiaRPG(id, nome, args, j) {
                 return `🏙️ *CIDADES DO MUNDO*\n\n${top.length ? top.map((c,i)=>`${i+1}. ${c.nome} — nível ${c.nivel}, ${c.membros.length} moradores, reputação ${c.reputacao}`).join('\n') : 'Nenhuma cidade fundada ainda.'}`;
             }
             if (!cidade) return 'Você ainda não pertence a uma cidade. Use !rpg cidade ranking ou !rpg cidade criar NOME.';
-            return `🏙️ *${cidade.nome.toUpperCase()}*\nID: ${cidade.id}\nFundador: ${nomeExibicao(cidade.lider)}\nNível: ${cidade.nivel}\nMoradores: ${cidade.membros.length}/30\nTesouro: ${cidade.tesouro} moedas RPG\nReputação: ${cidade.reputacao}\nEdifícios: ${Object.keys(cidade.edificios).map(k=>RPG_EDIFICIOS_CIDADE[k]?.nome || k).join(', ') || 'Nenhum'}\nEstoque: madeira ${cidade.estoque.madeira} | pedra ${cidade.estoque.pedra} | trigo ${cidade.estoque.trigo} | ervas ${cidade.estoque.ervas}\n\n!rpg cidade ajudar VALOR\n!rpg cidade doar RECURSO QTD\n!rpg cidade construir EDIFICIO\n!rpg cidade sair`;
+            const npcsAtivos = cidade.moradoresNPC.filter(m => m.ativo !== false).length;
+            await salvarSistemas310();
+            return `🏙️ *${cidade.nome.toUpperCase()}*\nID: ${cidade.id}\nFundador: ${nomeExibicao(cidade.lider)}\nNível: ${cidade.nivel}\nJogadores: ${cidade.membros.length}/30\nMoradores NPC: ${cidade.moradoresNPC.length}/${capacidadeMoradoresCidade(cidade)} (${npcsAtivos} trabalhando)\nTesouro: ${cidade.tesouro} moedas RPG\nImpostos arrecadados: ${cidade.impostosNPCTotal} moedas\nReputação: ${cidade.reputacao}\nEdifícios: ${Object.keys(cidade.edificios).map(k=>RPG_EDIFICIOS_CIDADE[k]?.nome || k).join(', ') || 'Nenhum'}\nEstoque: madeira ${cidade.estoque.madeira} | pedra ${cidade.estoque.pedra} | trigo ${cidade.estoque.trigo} | ervas ${cidade.estoque.ervas}\n\n!rpg cidade moradores | empregos | pauta\n!rpg cidade atrair | festival | construir moradia\n!rpg cidade resolver ID\n!rpg cidade ajudar VALOR\n!rpg cidade doar RECURSO QTD\n!rpg cidade construir EDIFICIO\n!rpg cidade sair`;
         }
-        return '🏙️ !rpg cidade criar NOME | entrar ID | status | ranking | ajudar VALOR | doar RECURSO QTD | construir EDIFICIO | sair';
+        return '🏙️ !rpg cidade criar NOME | entrar ID | status | ranking | moradores | empregos | pauta | atrair | festival | resolver ID | ajudar VALOR | doar RECURSO QTD | construir EDIFICIO | sair';
     }
     return null;
 }
@@ -4302,6 +4702,13 @@ async function processarPoker(sock,jid,id,nome,args){
     return 'Comando inválido. Use !poker ajuda.';
 }
 
+function avancarContratoRPG(j, tipo, quantidade=1) {
+    const c=j.contrato;if(!c||c.data!==new Date().toISOString().slice(0,10)||c.concluido||c.tipo!==tipo)return '';
+    c.progresso=Math.min(c.meta,(Number(c.progresso)||0)+quantidade);
+    if(c.progresso>=c.meta){c.concluido=true;j.moedas+=Number(c.recompensa)||0;const xp=Number(c.xp)||0;j.xp=(Number(j.xp)||0)+xp;while(j.xp>=xpNecessarioRPG(j.nivel)){j.xp-=xpNecessarioRPG(j.nivel);j.nivel++;j.pontosEvolucao=(j.pontosEvolucao||0)+1;j.hpMax+=15;j.ataque+=2;j.defesa+=1;j.hp=j.hpMax;}return `\n📜 CONTRATO CONCLUÍDO! +${c.recompensa} moedas e ${xp} XP.`;}
+    return '';
+}
+
 async function processarRPG(id, nome, args, grupoJid = '') {
     const acao = normalizar(args[0] || 'status');
     const j = obterJogadorRPG(id, nome);
@@ -4311,6 +4718,34 @@ async function processarRPG(id, nome, args, grupoJid = '') {
     }
     const economiaResposta = await processarEconomiaRPG(id, nome, args, j);
     if (economiaResposta !== null) return economiaResposta;
+
+    // Contratos diários e chefe pessoal: progressão adicional, sem resetar personagens antigos.
+    j.contrato ||= { data:'', tipo:'', meta:0, progresso:0, recompensa:0, xp:0, concluido:false };
+    if (acao === 'contrato') {
+        const hoje=new Date().toISOString().slice(0,10);
+        if(j.contrato.data!==hoje){const opcoes=[{tipo:'vitorias',meta:3,recompensa:180,xp:120,desc:'Vença 3 combates'},{tipo:'exploracoes',meta:5,recompensa:150,xp:100,desc:'Explore 5 vezes'},{tipo:'magias',meta:2,recompensa:220,xp:140,desc:'Conjure 2 magias'}];const c=opcoes[randomInt(0,opcoes.length)];j.contrato={data:hoje,...c,progresso:0,concluido:false};}
+        await salvarRPG();
+        if(j.contrato.concluido)return `📜 Contrato diário concluído! Recompensa recebida: ${j.contrato.recompensa} moedas e ${j.contrato.xp} XP. Novo contrato amanhã.`;
+        return `📜 *CONTRATO DIÁRIO*\n${j.contrato.desc||'Missão especial'}\nProgresso: ${j.contrato.progresso||0}/${j.contrato.meta}\nRecompensa: ${j.contrato.recompensa} moedas RPG + ${j.contrato.xp} XP\n\nO contrato muda diariamente. Consulte com !rpg contrato.`;
+    }
+    if (acao === 'chefe') {
+        const sub=normalizar(args[1]||'status');
+        if(sub==='iniciar'){
+            if(j.chefePessoal?.ativo)return 'Você já está enfrentando um chefe. Use !rpg chefe atacar ou !rpg chefe fugir.';
+            if(j.nivel<8)return '🔒 O chefe pessoal exige nível 8. Continue explorando e evoluindo.';
+            j.chefePessoal={ativo:true,nome:'Colosso do Eclipse',hp:900+ j.nivel*45,hpMax:900+j.nivel*45,ataque:22+j.nivel*2,inicio:Date.now(),turno:0};await salvarRPG();
+            return `☄️ *CHEFE PESSOAL: COLOSSO DO ECLIPSE*\nHP: ${j.chefePessoal.hp}/${j.chefePessoal.hpMax}\nAtaque: ${j.chefePessoal.ataque}\n\nUse !rpg chefe atacar para lutar ou !rpg chefe fugir para sair. A recompensa depende do dano causado.`;
+        }
+        if(sub==='fugir'){if(!j.chefePessoal?.ativo)return 'Você não está enfrentando um chefe.';j.chefePessoal.ativo=false;await salvarRPG();return 'Você recuou do Colosso. O progresso dessa tentativa foi encerrado.';}
+        if(sub==='atacar'){
+            const b=j.chefePessoal;if(!b?.ativo)return 'Nenhum chefe ativo. Use !rpg chefe iniciar.';
+            const dano=Math.max(5,Math.floor((j.ataque+(j.evolucoes?.ataque||0)*3)*(j.classe==='guerreiro'?1.12:1)+randomInt(0,12)));
+            b.hp=Math.max(0,b.hp-dano);b.turno++;
+            if(b.hp<=0){b.ativo=false;const moedas=450+j.nivel*35,xp=320+j.nivel*20;j.moedas+=moedas;j.inventario.nucleo_abissal=(Number(j.inventario.nucleo_abissal)||0)+1;const cartaChefe=sortearFigurinha();const albumChefe=obterAlbum(id);albumChefe.cartas[cartaChefe.id]=(Number(albumChefe.cartas[cartaChefe.id])||0)+1;await salvarAlbum();const subidas=await adicionarXPRPG(j,xp);j.progresso.vitorias=(j.progresso.vitorias||0)+1;avancarContratoRPG(j,'vitorias',1);await salvarRPG();return `🏆 *COLOSSO DERROTADO!*\nVocê causou o golpe final!\nRecompensa: ${moedas} moedas RPG + ${xp} XP${subidas.length?'\nNíveis: '+subidas.join(', '):''}\nRelíquia: 1 Núcleo Abissal\n🎴 Figurinha obtida: ${cartaChefe.nome} (${cartaChefe.raridade}).`;}
+            const defesa=Math.max(0,Math.floor(j.defesa+(j.evolucoes?.defesa||0)*2));const recebido=Math.max(1,b.ataque-defesa+randomInt(0,7));j.hp=Math.max(0,j.hp-recebido);if(j.hp<=0){b.ativo=false;j.hp=Math.max(1,Math.floor(j.hpMax/2));await salvarRPG();return `💫 Você foi derrotado pelo Colosso. Ele ainda tinha ${b.hp} HP. Você recuperou parte da vida; tente novamente mais tarde.`;}await salvarRPG();return `⚔️ *GOLPE NO COLOSSO*\nDano causado: ${dano}\nChefe: ${b.hp}/${b.hpMax} HP\nDano recebido: ${recebido}\nSua vida: ${j.hp}/${j.hpMax}\n\nContinue com !rpg chefe atacar.`;
+        }
+        const b=j.chefePessoal;return b?.ativo?`☄️ *COLOSSO DO ECLIPSE*\nHP: ${b.hp}/${b.hpMax}\nSua vida: ${j.hp}/${j.hpMax}\nTurnos: ${b.turno}\n!rpg chefe atacar | fugir`:'☄️ Nenhum chefe ativo. Desbloqueio: nível 8. Use !rpg chefe iniciar.';
+    }
 
     if (acao === 'classe') {
         const escolhida=normalizar(args[1]||'').replace(/\s+/g,'');
@@ -4356,7 +4791,7 @@ async function processarRPG(id, nome, args, grupoJid = '') {
     if (acao === 'conjurar' || acao === 'usar_magia') {
         const nomePoder = args.slice(1).join('_');
         const resultado = await usarMagiaRPG(j, nomePoder);
-        if (!resultado.startsWith('Magia não reconhecida') && !resultado.startsWith('Você ainda não')) registrarProgressoMissoes(id,'conjurar',1);
+        if (!resultado.startsWith('Magia não reconhecida') && !resultado.startsWith('Você ainda não')) { registrarProgressoMissoes(id,'conjurar',1); const aviso=avancarContratoRPG(j,'magias',1); if(aviso) { await salvarRPG(); await salvarSistemas310(); return resultado+aviso; } }
         await salvarRPG(); await salvarSistemas310();
         return resultado;
     }
@@ -4364,6 +4799,7 @@ async function processarRPG(id, nome, args, grupoJid = '') {
     if (acao === 'explorar') {
         if (j.hp <= 0) return '💤 Seu personagem está sem vida. Use !rpg descansar para recuperar 50% da vida.';
         j.progresso.exploracoes++;
+        const avisoContratoExplorar=avancarContratoRPG(j,'exploracoes',1);
         registrarProgressoMissoes(id, 'explorar', 1);
         j.missao.progresso = j.missao.tipo === 'explorar' ? j.missao.progresso + 1 : j.missao.progresso;
         const encontro = randomInt(1, 101);
@@ -4394,6 +4830,7 @@ async function processarRPG(id, nome, args, grupoJid = '') {
             j.hp += cura;
             msg = `🌿 Você encontrou uma fonte tranquila e recuperou ${cura} HP.`;
         }
+        msg += avisoContratoExplorar;
         await salvarRPG(); await salvarSistemas310();
         return msg;
     }
@@ -4424,11 +4861,12 @@ async function processarRPG(id, nome, args, grupoJid = '') {
             j.ultimoInimigoDerrotado = { nome: inimigo.nome, ataque: inimigo.ataque, habilidade: inimigo.habilidade || 'Ataque especial', xp: inimigo.xp, moedas: inimigo.moedas };
             j.inimigo = null;
             j.progresso.vitorias++;
+            const avisoContratoVitoria=avancarContratoRPG(j,'vitorias',1);
             registrarProgressoMissoes(id, 'vencer', 1);
             j.moedas += inimigo.moedas;
             const subidas = await adicionarXPRPG(j, inimigo.xp);
             j.missao.progresso = j.missao.tipo === 'vencer' ? j.missao.progresso + 1 : j.missao.progresso;
-            msg = `⚔️ Você derrotou *${inimigo.nome}*!\n💥 Dano final: ${dano}\n✨ +${inimigo.xp} XP\n🪙 +${inimigo.moedas} moedas RPG${subidas.length ? '\n⭐ Novo nível: ' + subidas.join(', ') : ''}`;
+            msg = `⚔️ Você derrotou *${inimigo.nome}*!\n💥 Dano final: ${dano}\n✨ +${inimigo.xp} XP\n🪙 +${inimigo.moedas} moedas RPG${subidas.length ? '\n⭐ Novo nível: ' + subidas.join(', ') : ''}${avisoContratoVitoria}`;
         } else {
             j.inimigo.turno = (Number(j.inimigo.turno)||0)+1;
             const estilo = j.inimigo.estilo || 'agressivo';
@@ -5411,7 +5849,21 @@ async function processarComando(sock, msg) {
         }
 
         case '!upd': {
-            resposta = `🆕 *ATUALIZAÇÕES RECENTES DO WABOT*\n\n*V3.3.0 — Desempenho e estabilidade*\n• Histórico de mensagens salvo em lote, sem travar cada resposta esperando a gravação do JSON.\n• Histórico limitado a 250 mensagens por conversa e 300 conversas, evitando crescimento indefinido do arquivo.\n• Mensagens comuns que não acionam sistemas do bot deixam de ocupar as filas de comandos.\n• Diagnóstico de saúde agora informa tamanho das filas, conversas pendentes e histórico.\n• Salvamento agrupado com nova tentativa automática em caso de falha.\n\n*V3.2.9 — WABOT Poker*\n• Novo jogo individual de Poker contra o bot, com três níveis de dificuldade.\n• Mãos de cinco cartas, troca estratégica, avaliação das nove combinações clássicas e resultado ilustrado.\n• Mesa visual em PNG gerada com Sharp; cartas do bot ficam ocultas até o resultado.\n• Estatísticas de vitórias, derrotas, empates e partidas salvas em dados-sistemas-v310.json.\n• Sem apostas, WACoins ou dinheiro real.\n\n*V3.2.8 — Economia, profissões e cidades*\n• Fazendas compráveis, plantações temporizadas, colheita, estoque e venda de recursos.\n• Quatro profissões com requisitos de nível, salários, XP e produção de materiais.\n• Fundação de cidades globais, moradores, contribuições, reputação e ranking.\n• Construção de fazenda comunitária, serraria, pedreira, mercado e muralha com tesouro e materiais.\n\n*V3.2.7 — Catálogo de códigos de erro*\n• Novo !codigos lista as categorias internas de erro.\n• Novo !codigo NÚMERO explica descrição, causas possíveis e ação recomendada.\n• !erros agora associa cada ocorrência a um código de categoria, além do número sequencial.\n\n*V3.2.6 — Acessos extras e diagnóstico*\n• !masmorra comprar adquire +3 entradas diárias por 750 WACoins (um pacote por dia).\n• !erros [quantidade] lista erros recentes numerados; acesso restrito aos administradores.\n• !buscarcodigo WB-AAAAMMDD-XXXXX localiza mensagens do bot na conversa atual. Histórico temporário e limitado.\n\n*V3.2.5 — Expansão do RPG*\n• Nova masmorra persistente Fenda do Crepúsculo com cinco andares, inimigos escaláveis e chefe final.\n• Três expedições diárias, combate por turnos, poções, fuga e progresso salvo no perfil RPG.\n• Novos materiais: Fragmento Arcano e Núcleo Abissal.\n• Nova Forja: Poção grande, Espada rúnica (+20 ataque) e Escudo de cristal (+16 defesa).\n• Recompensas em XP e moedas RPG; materiais já obtidos são mantidos mesmo se o aventureiro for derrotado.\n\n*V3.2.4 — Edição de Natal*\n• Mensagens de texto e legendas recebem identificação individual WB-AAAAMMDD-XXXXX para facilitar suporte e rastreamento.\n• Identidade natalina automática nas mensagens até 02/01/2027.\n• Moldura natalina em imagens SVG geradas pelo bot, sem alterar os dados dos rankings.\n• Novo comando !presente: resgate diário ilustrado com WACoins e chance de bônus surpresa.\n• Novo Correio do Polo Norte com controle de resgate salvo em dados-wacoins.json.\n\n*V3.2.3 — RPG, pesca e sistemas sociais*\n• Chefes mundiais de 100.000, 150.000 e 250.000 HP, com recompensas muito maiores de XP, moedas RPG e WACoins.\n• Cinco novos inimigos, exploração com recompensas ampliadas e missões mais valiosas.\n• Guildas corrigidas: convites aceitam identificadores alternativos do WhatsApp e expiram em 7 dias.\n• Novo sistema de tripulações com até 8 pessoas, convites, capitão, pontuação coletiva e ranking por capturas.\n• Temporadas de pesca reiniciam automaticamente todo mês, com backup e preservação dos renascimentos e bônus permanentes.\n• Eventos temáticos automáticos com peixes exclusivos: Natal, Ano Novo, Carnaval, Páscoa, Festa Junina, Primavera e Halloween. Natal 2026 ativo até 02/01/2027.\n• Política: limite de 2 mandatos eleitos por pessoa; bloqueio de terceira eleição e registro persistente no JSON.\n\n*V3.2.2 — Eleição global e correção de subcomandos*
+            resposta = `🆕 *ATUALIZAÇÕES RECENTES DO WABOT*\n\n*V3.4.0 — Expansão colossal: Pesca, RPG e Álbum*
+• Capturas lendárias e divinas agora geram uma arte especial do peixe, com nome, mar e peso.
+• Capturas lendárias/divinas também concedem uma figurinha aleatória para o álbum.
+• Novo álbum ilustrado estilo Copa com 24 figurinhas, cinco raridades e quatro coleções temáticas.
+• Pacote diário com três figurinhas, sistema de duplicadas, fragmentos, fabricação e catálogo.
+• RPG recebe contratos diários com recompensas de moedas e XP, além do Colosso do Eclipse, chefe pessoal desbloqueado no nível 8.
+• Recompensas e progresso do álbum ficam salvos em dados-figurinhas.json; dados antigos de pesca e RPG são preservados.
+
+*V3.3.0 — Desempenho e estabilidade*
+• Histórico de mensagens salvo em lote, reduzindo gravações de disco durante as respostas.
+• Histórico limitado por conversa e número de conversas, evitando crescimento indefinido.
+• Mensagens comuns que não acionam sistemas do bot deixam de ocupar as filas de comandos.
+• Diagnóstico de saúde informa memória, filas e histórico.
+
+*V3.4.5 — Correção de reconhecimento dos comandos de cidade*\n• Corrigida a identificação de cidades para jogadores já registrados em cidades antigas, mesmo quando o índice membrosCidade estiver ausente ou desatualizado.\n• Subcomandos de cidade agora aceitam variações comuns de digitação, incluindo atrarir → atrair, morador → moradores, emprego → empregos e atender → resolver.\n• Após localizar uma cidade pelo cadastro de membros ou pela liderança, o índice é reparado e salvo na próxima operação.\n\n*V3.4.4 — Expansão urbana e peixes secretos de Natal*\n• Novo índice público de peixes com !indicepeixes ou !peixes indice, organizado por raridade e incluindo espécies de eventos.\n• Três peixes secretos de Natal podem surgir apenas durante o evento: Elfo-Pescador do Polo Norte, Trenó das Marés e Papai Noel das Profundezas. Eles não aparecem no índice; a descoberta é registrada na coleção do pescador.\n• Novas formas de crescimento urbano: atrair um morador com !rpg cidade atrair, organizar festival com !rpg cidade festival e crescimento orgânico diário por reputação.\n• Novo conjunto habitacional ampliável até nível 10, cada nível adiciona 10 vagas de NPC.\n• Profissões dos novos NPCs são distribuídas para equilibrar a produção de recursos.\n\n*V3.4.1 — Correção de doações para cidades*\n• Corrigida a colisão entre !rpg cidade ajudar (moedas RPG) e !rpg cidade doar (materiais).\n• Doações de madeira, pedra, trigo e ervas agora validam quantidade e saldo de recursos, atualizam o estoque comunitário e salvam os dois arquivos.\n\n*V3.4.3 — População e economia das cidades*\n• Cidades agora possuem 8 moradores fictícios com nomes e profissões, que trabalham automaticamente.\n• A cada ciclo de 30 minutos, moradores ativos pagam impostos e produzem recursos conforme a profissão. A simulação acumula até 24 horas mesmo se o bot ficar offline.\n• Novos comandos !rpg cidade moradores e !rpg cidade empregos mostram a população e a atividade econômica.\n• !rpg cidade pauta apresenta reclamações e ideias dos moradores; o fundador pode atendê-las com !rpg cidade resolver ID, usando o tesouro e ganhando reputação.\n\n*V3.4.2 — Minijogos de profissão*\n• Agricultor, lenhador, minerador e herbalista agora possuem desafios próprios antes de concluir um expediente.\n• Respostas corretas concedem salário, recursos e XP; respostas incorretas consomem uma tentativa, mas não dão recompensas.\n• Limite de 3 expedientes a cada 30 minutos, com histórico persistente por personagem.\n• Desafios expiram após 5 minutos e podem ser respondidos com !rpg trabalhar RESPOSTA.\n\n*V3.2.9 — WABOT Poker*\n• Novo jogo individual de Poker contra o bot, com três níveis de dificuldade.\n• Mãos de cinco cartas, troca estratégica, avaliação das nove combinações clássicas e resultado ilustrado.\n• Mesa visual em PNG gerada com Sharp; cartas do bot ficam ocultas até o resultado.\n• Estatísticas de vitórias, derrotas, empates e partidas salvas em dados-sistemas-v310.json.\n• Sem apostas, WACoins ou dinheiro real.\n\n*V3.2.8 — Economia, profissões e cidades*\n• Fazendas compráveis, plantações temporizadas, colheita, estoque e venda de recursos.\n• Quatro profissões com requisitos de nível, salários, XP e produção de materiais.\n• Fundação de cidades globais, moradores, contribuições, reputação e ranking.\n• Construção de fazenda comunitária, serraria, pedreira, mercado e muralha com tesouro e materiais.\n\n*V3.2.7 — Catálogo de códigos de erro*\n• Novo !codigos lista as categorias internas de erro.\n• Novo !codigo NÚMERO explica descrição, causas possíveis e ação recomendada.\n• !erros agora associa cada ocorrência a um código de categoria, além do número sequencial.\n\n*V3.2.6 — Acessos extras e diagnóstico*\n• !masmorra comprar adquire +3 entradas diárias por 750 WACoins (um pacote por dia).\n• !erros [quantidade] lista erros recentes numerados; acesso restrito aos administradores.\n• !buscarcodigo WB-AAAAMMDD-XXXXX localiza mensagens do bot na conversa atual. Histórico temporário e limitado.\n\n*V3.2.5 — Expansão do RPG*\n• Nova masmorra persistente Fenda do Crepúsculo com cinco andares, inimigos escaláveis e chefe final.\n• Três expedições diárias, combate por turnos, poções, fuga e progresso salvo no perfil RPG.\n• Novos materiais: Fragmento Arcano e Núcleo Abissal.\n• Nova Forja: Poção grande, Espada rúnica (+20 ataque) e Escudo de cristal (+16 defesa).\n• Recompensas em XP e moedas RPG; materiais já obtidos são mantidos mesmo se o aventureiro for derrotado.\n\n*V3.2.4 — Edição de Natal*\n• Mensagens de texto e legendas recebem identificação individual WB-AAAAMMDD-XXXXX para facilitar suporte e rastreamento.\n• Identidade natalina automática nas mensagens até 02/01/2027.\n• Moldura natalina em imagens SVG geradas pelo bot, sem alterar os dados dos rankings.\n• Novo comando !presente: resgate diário ilustrado com WACoins e chance de bônus surpresa.\n• Novo Correio do Polo Norte com controle de resgate salvo em dados-wacoins.json.\n\n*V3.2.3 — RPG, pesca e sistemas sociais*\n• Chefes mundiais de 100.000, 150.000 e 250.000 HP, com recompensas muito maiores de XP, moedas RPG e WACoins.\n• Cinco novos inimigos, exploração com recompensas ampliadas e missões mais valiosas.\n• Guildas corrigidas: convites aceitam identificadores alternativos do WhatsApp e expiram em 7 dias.\n• Novo sistema de tripulações com até 8 pessoas, convites, capitão, pontuação coletiva e ranking por capturas.\n• Temporadas de pesca reiniciam automaticamente todo mês, com backup e preservação dos renascimentos e bônus permanentes.\n• Eventos temáticos automáticos com peixes exclusivos: Natal, Ano Novo, Carnaval, Páscoa, Festa Junina, Primavera e Halloween. Natal 2026 ativo até 02/01/2027.\n• Política: limite de 2 mandatos eleitos por pessoa; bloqueio de terceira eleição e registro persistente no JSON.\n\n*V3.2.2 — Eleição global e correção de subcomandos*
 • !politica ranking e demais subcomandos preservam os argumentos após o comando principal.
 • Eleição, partidos, candidaturas, votos, propostas e mandato são compartilhados entre todos os grupos.
 • Dados políticos são persistidos em sistemas JSON e migram automaticamente dos registros antigos por grupo.
@@ -5421,7 +5873,11 @@ async function processarComando(sock, msg) {
         }
 
         case '!helprpg': {
-            resposta = `🧭 *GUIA DO RPG WABOT*\n\nO RPG é independente da pesca e dos WACoins. Possui níveis, XP, vida, combate, equipamentos, magias, classes e habilidades especiais.\n\n!rpg iniciar — criar personagem\n!rpg — ver status\n!rpg explorar — explorar\n!rpg atacar — atacar inimigo\n!rpg fugir — fugir\n!rpg curar — usar poção\n!rpg descansar — recuperar vida\n!rpg loja — loja\n!rpg comprar ID — comprar item\n!rpg inventario — inventário\n!rpg equipar ID — equipar item\n!rpg missao — missão\n!rpg arvore — imagem da árvore de evolução\n!rpg evoluir ataque/defesa/vida/magia — gastar ponto\n!rpg classe — escolher uma classe\n!rpg habilidade — ativar habilidade de classe\n!masmorra ajuda — Fenda do Crepúsculo (5 andares)\n!masmorra comprar — +3 acessos por 750 WACoins (1 pacote/dia)\n!forjar lista — receitas de equipamentos e poções\n!rpg fazenda — consultar fazenda e recursos\n!rpg fazenda comprar — comprar terreno\n!rpg plantar trigo|ervas|madeira — iniciar cultivo\n!rpg colher — colher produção pronta\n!rpg fazenda vender TIPO QTD — vender recursos\n!rpg trabalhos — listar profissões\n!rpg emprego NOME — escolher profissão\n!rpg trabalhar — cumprir expediente (4h de intervalo)\n!rpg cidade criar NOME — fundar cidade (5.000 moedas)\n!rpg cidade entrar ID — morar em cidade\n!rpg cidade ajudar VALOR — contribuir com o tesouro\n!rpg cidade doar RECURSO QTD — doar materiais\n!rpg cidade construir EDIFICIO — construir (fundador)\n!rpg cidade ranking — ver cidades existentes\n!rpg magias — ver magias e chances\n!rpg usar_liberador — roleta de poderes\n!rpg conjurar NOME — conjurar poder desbloqueado\n!masmorra entrar/status/atacar/avancar/curar/fugir — expedição de cinco andares\n!forjar lista/RECEITA — fabricar poções e equipamentos com materiais da masmorra\n!chefemundial iniciar [1|2|3]/status/atacar/conjurar NOME — chefes de 100k a 250k HP\n!tripulacao — criar tripulação de pesca, convidar e consultar ranking\n!presente — abrir presente diário do Correio do Polo Norte\n!temporadapesca — status da temporada mensal e evento temático\n!pvp @pessoa — duelo com magias\n!missoes — tarefas diárias e semanais\n\nClasses: guerreiro (dano), mago (magia), guardião (defesa), ladino (crítico). Use !rpg classe. Habilidades: !rpg habilidade.\n\nO Liberador de poder é comprado na loja do RPG. Cada uso sorteia uma magia ainda não desbloqueada; poderes mais raros têm chances menores.\n⭐ Nível: +15 HP máximo, +2 ataque, +1 defesa e 1 ponto de evolução.\n🌳 Evolução: !rpg arvore | !rpg evoluir ataque/defesa/vida/magia.\n🪙 Moedas RPG são separadas dos WACoins.`;
+            resposta = `🧭 *GUIA DO RPG WABOT*\n\nO RPG é independente da pesca e dos WACoins. Possui níveis, XP, vida, combate, equipamentos, magias, classes e habilidades especiais.\n\n!rpg iniciar — criar personagem\n!rpg — ver status\n!rpg explorar — explorar\n!rpg atacar — atacar inimigo\n!rpg fugir — fugir\n!rpg curar — usar poção\n!rpg descansar — recuperar vida\n!rpg loja — loja\n!rpg comprar ID — comprar item\n!rpg inventario — inventário\n!rpg equipar ID — equipar item\n!rpg missao — missão\n!rpg arvore — imagem da árvore de evolução\n!rpg evoluir ataque/defesa/vida/magia — gastar ponto\n!rpg classe — escolher uma classe\n!rpg habilidade — ativar habilidade de classe\n!masmorra ajuda — Fenda do Crepúsculo (5 andares)\n!masmorra comprar — +3 acessos por 750 WACoins (1 pacote/dia)\n!forjar lista — receitas de equipamentos e poções\n!rpg fazenda — consultar fazenda e recursos\n!rpg fazenda comprar — comprar terreno\n!rpg plantar trigo|ervas|madeira — iniciar cultivo\n!rpg colher — colher produção pronta\n!rpg fazenda vender TIPO QTD — vender recursos\n!rpg trabalhos — listar profissões\n!rpg emprego NOME — escolher profissão\n!rpg trabalhar — iniciar minijogo da profissão
+!rpg trabalhar RESPOSTA — responder ao desafio (até 3 expedientes/30 min)\n!rpg cidade criar NOME — fundar cidade (5.000 moedas)\n!rpg cidade moradores — listar NPCs da cidade
+!rpg cidade atrair — pagar para atrair 1 novo NPC
+!rpg cidade festival — festival que atrai 2–3 NPCs (24h)
+!rpg cidade construir moradia — ampliar capacidade em 10 NPCs por nível\n!rpg cidade empregos — ver profissões e produção dos NPCs\n!rpg cidade pauta — ouvir reclamações e ideias dos moradores\n!rpg cidade resolver ID — atender uma solicitação usando o tesouro\n!rpg cidade entrar ID — morar em cidade\n!rpg cidade ajudar VALOR — contribuir com moedas RPG para o tesouro\n!rpg cidade doar RECURSO QTD — doar madeira, pedra, trigo ou ervas\n!rpg cidade construir EDIFICIO — construir (fundador)\n!rpg cidade ranking — ver cidades existentes\n!rpg magias — ver magias e chances\n!rpg usar_liberador — roleta de poderes\n!rpg conjurar NOME — conjurar poder desbloqueado\n!masmorra entrar/status/atacar/avancar/curar/fugir — expedição de cinco andares\n!forjar lista/RECEITA — fabricar poções e equipamentos com materiais da masmorra\n!chefemundial iniciar [1|2|3]/status/atacar/conjurar NOME — chefes de 100k a 250k HP\n!tripulacao — criar tripulação de pesca, convidar e consultar ranking\n!presente — abrir presente diário do Correio do Polo Norte\n!temporadapesca — status da temporada mensal e evento temático\n!pvp @pessoa — duelo com magias\n!missoes — tarefas diárias e semanais\n\nClasses: guerreiro (dano), mago (magia), guardião (defesa), ladino (crítico). Use !rpg classe. Habilidades: !rpg habilidade.\n\nO Liberador de poder é comprado na loja do RPG. Cada uso sorteia uma magia ainda não desbloqueada; poderes mais raros têm chances menores.\n⭐ Nível: +15 HP máximo, +2 ataque, +1 defesa e 1 ponto de evolução.\n🌳 Evolução: !rpg arvore | !rpg evoluir ataque/defesa/vida/magia.\n🪙 Moedas RPG são separadas dos WACoins.`;
             break;
         }
 
@@ -5696,7 +6152,9 @@ async function processarComando(sock, msg) {
 !comprarperfil ID
 !equiparperfil ID
 !inventarioperfil
-!figurinha
+!figurinha (converter foto em sticker)
+!figurinhas (álbum estilo Copa)
+!figurinhas pacote (3 cartas grátis por dia)
 !entrevista (somente números autorizados)
 !entrevistas
 !aprovar [número]
@@ -5722,8 +6180,9 @@ async function processarComando(sock, msg) {
 !pvp @pessoa (duelo RPG)
 
 🎣 *PESCA*
-!pescar
-!peixes
+!pescar (lendário/divino gera carta de captura ilustrada)
+!peixes — coleção pessoal
+!indicepeixes ou !peixes indice — catálogo público de espécies
 !mares / !mar nome (viajar entre mares desbloqueados)
 !renascerpesca (requisitos e confirmação)
 !rankingpesca
@@ -6155,7 +6614,12 @@ O WABOT gera um cartaz e publica somente nesta conversa. Para divulgar em um can
         }
 
         case '!peixes': {
-            resposta = montarColecaoPesca(participante, nome);
+            resposta = normalizar(args[0] || '') === 'indice' || normalizar(args[0] || '') === 'índice' ? montarIndicePeixes() : montarColecaoPesca(participante, nome);
+            break;
+        }
+
+        case '!indicepeixes': {
+            resposta = montarIndicePeixes();
             break;
         }
 
@@ -6227,6 +6691,13 @@ O WABOT gera um cartaz e publica somente nesta conversa. Para divulgar em um can
                 args[0].toLowerCase()
             );
 
+            break;
+        }
+
+        case '!figurinhas': {
+            const resultadoAlbum = await processarAlbum(sock, jid, participante, nome, args);
+            if (resultadoAlbum !== null) resposta = resultadoAlbum;
+            registrar = false;
             break;
         }
 
@@ -7245,38 +7716,90 @@ function logSaudeBot() {
 // CONEXÃO COM WHATSAPP
 // ==================================================
 
+function agendarReconexao(motivo = 'desconhecido') {
+    if (timerReconexao) return;
+
+    reconectando = true;
+    tentativasReconexao++;
+
+    const espera = Math.min(
+        3000 * (2 ** Math.min(tentativasReconexao - 1, 4)),
+        45000
+    );
+
+    console.warn(
+        `[CONEXÃO] ${motivo}. Nova tentativa em ${Math.ceil(espera / 1000)}s ` +
+        `(tentativa ${tentativasReconexao}).`
+    );
+
+    timerReconexao = setTimeout(() => {
+        timerReconexao = null;
+        reconectando = false;
+
+        iniciarBot().catch(erro => {
+            iniciando = false;
+            console.error('[CONEXÃO] Falha ao iniciar nova tentativa:', erro?.stack || erro);
+            agendarReconexao('falha durante a tentativa de reconexão');
+        });
+    }, espera);
+}
+
 async function iniciarBot() {
-    if (iniciando) return;
+    if (iniciando) {
+        console.log('[CONEXÃO] Já existe uma inicialização em andamento.');
+        return;
+    }
 
     iniciando = true;
 
     try {
-        const { state, saveCreds } =
-            await useMultiFileAuthState(SESSAO);
+        const { state, saveCreds } = await useMultiFileAuthState(SESSAO);
+
+        // A rc14 pode anunciar uma revisão antiga usando
+        // fetchLatestBaileysVersion(). Esta função consulta a revisão
+        // publicada pelo próprio WhatsApp Web e evita o erro 405.
+        console.log('[WABOT] Consultando a versão atual do WhatsApp Web...');
+
+        const resultadoVersao = await fetchLatestWaWebVersion({
+            signal: AbortSignal.timeout(15000)
+        });
+
+        if (
+            !resultadoVersao?.isLatest ||
+            !Array.isArray(resultadoVersao.version) ||
+            resultadoVersao.version.length !== 3
+        ) {
+            const detalhe = resultadoVersao?.error?.message ||
+                resultadoVersao?.error?.output?.payload?.message ||
+                'o WhatsApp Web não forneceu uma versão válida';
+            throw new Error(`Não foi possível obter a versão atual do WhatsApp Web: ${detalhe}`);
+        }
+
+        const versaoWhatsApp = resultadoVersao.version;
+        console.log(`[WABOT] Versão WhatsApp Web: ${versaoWhatsApp.join('.')}`);
 
         const sock = makeWASocket({
+            version: versaoWhatsApp,
             auth: state,
             markOnlineOnConnect: false,
-            syncFullHistory: false
+            syncFullHistory: false,
+            browser: ['WABOT', 'Chrome', '1.0.0']
         });
+
         sockAtual = sock;
-
         iniciarAgendadorResets(sock);
-
         sock.ev.on('creds.update', saveCreds);
 
-        sock.ev.on('connection.update', ({
-            connection,
-            lastDisconnect,
-            qr
-        }) => {
+        sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
             if (qr) {
-                console.log('\nESCANEIE O QR CODE:\n');
+                console.log('\n================================');
+                console.log(' ESCANEIE O QR CODE NO WHATSAPP');
+                console.log('================================\n');
                 qrcode.generate(qr, { small: true });
             }
 
             if (connection === 'connecting') {
-                console.log('Conectando ao WhatsApp...');
+                console.log('[CONEXÃO] Conectando ao WhatsApp...');
             }
 
             if (connection === 'open') {
@@ -7284,7 +7807,11 @@ async function iniciarBot() {
                 iniciando = false;
                 reconectando = false;
                 tentativasReconexao = 0;
-                if (timerReconexao) { clearTimeout(timerReconexao); timerReconexao = null; }
+
+                if (timerReconexao) {
+                    clearTimeout(timerReconexao);
+                    timerReconexao = null;
+                }
 
                 console.log('\n================================');
                 console.log(` WABOT V${VERSAO} CONECTADO!`);
@@ -7293,40 +7820,30 @@ async function iniciarBot() {
 
             if (connection === 'close') {
                 iniciando = false;
+                sockAtual = null;
 
-                const motivo =
-                    lastDisconnect?.error?.output?.statusCode;
+                const motivo = lastDisconnect?.error?.output?.statusCode;
+                const mensagemErro = lastDisconnect?.error?.message || 'sem mensagem adicional';
 
-                console.log('Conexão encerrada:', motivo);
+                console.error(
+                    `[CONEXÃO] Conexão encerrada. Código: ${motivo ?? 'desconhecido'}. ` +
+                    `Detalhe: ${mensagemErro}`
+                );
 
                 if (motivo === DisconnectReason.loggedOut) {
-                    console.log('Sessão encerrada. Será necessário parear novamente.');
+                    reconectando = false;
+                    if (timerReconexao) {
+                        clearTimeout(timerReconexao);
+                        timerReconexao = null;
+                    }
+                    console.error(
+                        '[CONEXÃO] Sessão desconectada pelo WhatsApp. ' +
+                        'Será necessário parear novamente. A pasta sessao foi preservada.'
+                    );
                     return;
                 }
 
-                if (!reconectando && !timerReconexao) {
-                    reconectando = true;
-                    tentativasReconexao++;
-                    const espera = Math.min(3000 * (2 ** Math.min(tentativasReconexao - 1, 4)), 45000);
-                    console.warn(`[CONEXÃO] Nova tentativa em ${Math.round(espera / 1000)}s (tentativa ${tentativasReconexao}).`);
-                    timerReconexao = setTimeout(() => {
-                        timerReconexao = null;
-                        iniciarBot().catch(erro => {
-                            console.error('Erro ao reconectar:', erro?.stack || erro);
-                            reconectando = false;
-                            if (!timerReconexao) {
-                                reconectando = true;
-                                tentativasReconexao++;
-                                const proximaEspera = Math.min(3000 * (2 ** Math.min(tentativasReconexao - 1, 4)), 45000);
-                                timerReconexao = setTimeout(() => {
-                                    timerReconexao = null;
-                                    reconectando = false;
-                                    iniciarBot().catch(e => console.error('Falha na nova tentativa:', e?.stack || e));
-                                }, proximaEspera);
-                            }
-                        });
-                    }, espera);
-                }
+                agendarReconexao(`conexão encerrada (código ${motivo ?? 'desconhecido'})`);
             }
         });
 
@@ -7366,8 +7883,7 @@ async function iniciarBot() {
                     enquete.pollUpdates.push(...update.pollUpdates);
 
                     if (enquete.pollUpdates.length > 1000) {
-                        enquete.pollUpdates =
-                            enquete.pollUpdates.slice(-1000);
+                        enquete.pollUpdates = enquete.pollUpdates.slice(-1000);
                     }
                 } catch (erro) {
                     console.error('Erro ao atualizar enquete:', erro);
@@ -7377,8 +7893,9 @@ async function iniciarBot() {
 
     } catch (erro) {
         iniciando = false;
-        reconectando = false;
-        throw erro;
+        sockAtual = null;
+        console.error('[CONEXÃO] Erro durante a inicialização:', erro?.stack || erro);
+        agendarReconexao('erro ao preparar a conexão');
     }
 }
 
@@ -7401,7 +7918,7 @@ iniciarBot().catch(erro => {
     console.error('Falha ao iniciar o WABOT:', erro);
 });
 })().catch(erro => {
-    console.error('[WABOT 3.3.0] ERRO FATAL NA INICIALIZAÇÃO:');
+    console.error('[WABOT 3.4.5] ERRO FATAL NA INICIALIZAÇÃO:');
     console.error(erro?.stack || erro);
     process.exitCode = 1;
 });
